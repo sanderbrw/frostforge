@@ -1125,7 +1125,7 @@
     const step = Math.PI / 2;
     const base = -0.66;
     const k = Math.round((state.targetYaw - base) / step);
-    state.targetYaw = base + (k - delta) * step;
+    state.targetYaw = base + (k + delta) * step;
     SFX.belt();
   }
   function resetCamera() {
@@ -2240,10 +2240,10 @@
 
     // Smooth 3D orbit camera & cash roll
     const yawRate = 1.65, pitchRate = 1.05;
-    if (state.keys['KeyE'] && !state.keys['ShiftLeft'] && !state.keys['ShiftRight']) state.targetYaw -= yawRate * dt;
-    if (state.keys['KeyE'] && (state.keys['ShiftLeft'] || state.keys['ShiftRight'])) state.targetYaw += yawRate * dt;
-    if (state.keys['Comma']) state.targetYaw += yawRate * dt;
-    if (state.keys['Period']) state.targetYaw -= yawRate * dt;
+    if (state.keys['KeyE'] && !state.keys['ShiftLeft'] && !state.keys['ShiftRight']) state.targetYaw += yawRate * dt;
+    if (state.keys['KeyE'] && (state.keys['ShiftLeft'] || state.keys['ShiftRight'])) state.targetYaw -= yawRate * dt;
+    if (state.keys['Comma']) state.targetYaw -= yawRate * dt;
+    if (state.keys['Period']) state.targetYaw += yawRate * dt;
     if (state.keys['BracketLeft']) state.targetPitch -= pitchRate * dt;
     if (state.keys['BracketRight']) state.targetPitch += pitchRate * dt;
     clampCamera();
@@ -4594,7 +4594,7 @@
       let dAng = ang - pinchAngle;
       while (dAng > Math.PI) dAng -= Math.PI * 2;
       while (dAng < -Math.PI) dAng += Math.PI * 2;
-      state.targetYaw = pinchYaw - dAng;
+      state.targetYaw = pinchYaw + dAng;
       state.targetPitch = pinchPitch + (mid.y - pinchMid.y) * 0.004;
       clampCamera(); return;
     }
@@ -4602,7 +4602,7 @@
     if (state.isOrbiting) {
       const dx = e.clientX - orbitStart.x, dy = e.clientY - orbitStart.y;
       if (Math.hypot(dx, dy) > 4) state.didDrag = true;
-      state.targetYaw = orbitStart.yaw - dx * 0.0072;
+      state.targetYaw = orbitStart.yaw + dx * 0.0072;
       state.targetPitch = orbitStart.pitch + dy * 0.0062;
       clampCamera(); return;
     }
