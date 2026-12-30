@@ -3,21 +3,21 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>FrostForge 3D — Arctic Factory</title>
+<title>FrostForge 3D — Alpine Pioneer Factory</title>
 <link rel="icon" href="data:," />
 <style>
   :root {
-    --hud-bg: rgba(20, 32, 50, 0.85);
-    --hud-bg-solid: rgba(22, 35, 54, 0.96);
-    --hud-border: rgba(255, 255, 255, 0.22);
-    --text-main: #f4f8ff;
-    --text-sub: #b5cbe4;
-    --accent-blue: #2295eb;
-    --accent-cyan: #47e0ff;
-    --accent-gold: #f5a623;
-    --accent-green: #29c742;
-    --accent-red: #f04d4d;
-    --shadow-hud: 0 8px 24px rgba(10, 22, 40, 0.34), inset 0 1px 0 rgba(255,255,255,0.22);
+    --hud-bg: rgba(14, 22, 34, 0.84);
+    --hud-bg-solid: rgba(15, 24, 38, 0.95);
+    --hud-border: rgba(148, 198, 238, 0.22);
+    --text-main: #f3f7fc;
+    --text-sub: #a9c0d9;
+    --accent-blue: #1e90e6;
+    --accent-cyan: #38bdf8;
+    --accent-gold: #f59e0b;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --shadow-hud: 0 10px 28px rgba(4, 12, 24, 0.44), inset 0 1px 0 rgba(255,255,255,0.14);
   }
 
   * {
@@ -209,7 +209,7 @@
     font-size: 9.5px; font-weight: 900; color: #a9c6e8; padding: 0 2px;
     letter-spacing: 0.4px; text-transform: uppercase;
   }
-  #minimapCanvas { display: block; width: 156px; height: 120px; border-radius: 9px; cursor: pointer; background: #bfd6ec; }
+  #minimapCanvas { display: block; width: 156px; height: 120px; border-radius: 9px; cursor: pointer; background: #4d6652; }
 
   /* Surge Banner */
   .surge-banner {
@@ -385,7 +385,48 @@
   .insp-btn.feed { background: rgba(56, 209, 102, 0.25); border-color: rgba(120, 245, 155, 0.65); color: #b8ffc9; padding: 5px 8px; }
   .insp-btn.oc-btn { background: linear-gradient(180deg, #27b9e6, #11739c); border-color: #9ceeff; flex: 0 0 auto; padding: 4px 9px; font-size: 10.5px; }
   .insp-btn.rotate { flex: 0 0 auto; background: rgba(45, 145, 224, 0.35); border-color: rgba(110, 198, 255, 0.65); padding: 7px 8px; }
+  .insp-btn.copy { flex: 0 0 auto; background: rgba(245, 158, 11, 0.24); border-color: rgba(251, 191, 36, 0.65); color: #fde68a; padding: 7px 8px; }
+  .insp-btn.flush { background: rgba(239, 68, 68, 0.22); border-color: rgba(248, 113, 113, 0.6); color: #fecaca; padding: 5px 8px; }
   .insp-btn.demo { flex: 0 0 auto; background: rgba(220, 68, 68, 0.3); border-color: rgba(255, 128, 128, 0.55); color: #ffd0d0; padding: 7px 8px; }
+  .insp-status {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 900;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06); width: fit-content;
+  }
+  .insp-status.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.45); background: rgba(20, 83, 45, 0.42); }
+  .insp-status.warn { color: #fde68a; border-color: rgba(245, 158, 11, 0.55); background: rgba(120, 53, 15, 0.42); }
+  .insp-status.block { color: #fca5a5; border-color: rgba(239, 68, 68, 0.55); background: rgba(127, 29, 29, 0.42); }
+  .insp-recipe-row { display: none; flex-wrap: wrap; gap: 4px; }
+  .insp-recipe-row.show { display: flex; }
+  .recipe-chip {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
+    color: var(--text-sub); border-radius: 8px; padding: 3px 8px;
+    font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .recipe-chip.active {
+    background: rgba(245, 158, 11, 0.28); border-color: #fbbf24; color: #fff;
+  }
+  .blueprint-bar {
+    pointer-events: none; display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    background: rgba(12, 20, 32, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(245, 158, 11, 0.48); border-radius: 12px;
+    padding: 5px 12px; font-size: 11px; font-weight: 800; box-shadow: var(--shadow-hud);
+    max-width: min(94vw, 680px);
+  }
+  .blueprint-bar.show { display: inline-flex; }
+  .bp-name { color: #fbbf24; font-weight: 900; }
+  .bp-desc { color: #dbeafe; }
+  .bp-tag {
+    padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 900;
+    background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+  .bp-tag.mw { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+  .bp-tag.gen { background: rgba(245, 158, 11, 0.2); color: #fde68a; border-color: rgba(245, 158, 11, 0.5); }
+  .stat-pill.power-pill-btn { cursor: pointer; }
+  .stat-pill.power-pill-btn:hover { filter: brightness(1.12); }
+  .quality-btn { font-size: 10px; font-weight: 900; letter-spacing: 0.4px; color: #7dd3fc; padding: 0 8px; }
+  .quality-btn.eco { color: #86efac; border-color: rgba(34, 197, 94, 0.55); }
 
   /* Modal (Recipes & Analytics) */
   .modal-backdrop {
@@ -440,9 +481,10 @@
     .cash-amount { font-size: 16px; }
     .cash-badge { width: 34px; height: 24px; font-size: 13px; }
     .stat-pill { height: 32px; font-size: 11px; padding: 3px 8px; }
-    .action-btn { height: 34px; padding: 0 8px; font-size: 10.5px; }
-    .action-btn.icon-only { width: 34px; }
-    .action-btn .hide-sm { display: none; }
+    .action-btn { height: 34px; padding: 0 7px; font-size: 10.5px; }
+    .action-btn.icon-only { width: 32px; }
+    .hud-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+    .action-btn.hide-sm, .action-btn .hide-sm { display: none; }
     .contract-card { top: 162px; left: 7px; width: 196px; padding: 7px 9px; }
     .contract-card.collapsed { width: auto; }
     .minimap-wrap { left: 7px; bottom: 116px; }
@@ -473,7 +515,7 @@
         </div>
       </div>
       <!-- Power Grid Pill -->
-      <div class="hud-pill stat-pill power-ok" id="powerPill" title="Power Grid Usage / Capacity (MW)">
+      <div class="hud-pill stat-pill power-ok power-pill-btn" id="powerPill" title="Power Grid Usage / Capacity — click to inspect or jump to starved generator">
         <span>&#9889;</span><span id="powerText">10/50 MW</span>
       </div>
       <!-- Cryo Shards Pill -->
@@ -510,6 +552,7 @@
       <button class="action-btn icon-only" id="guideBtn" title="Recipes & Analytics (G)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
       </button>
+      <button class="action-btn quality-btn hide-sm" id="qualityBtn" title="Toggle Graphics Quality (HD Shadows / Eco FPS)">HD</button>
       <button class="action-btn icon-only" id="muteBtn" title="Toggle Sound">
         <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       </button>
@@ -537,6 +580,13 @@
       <button class="rotate-chip" id="rotateBtn">Rotate (R)</button>
       <button class="undo-chip" id="undoBtn" style="display:none;" title="Undo last build or move (Z)">Undo</button>
       <button class="cancel-chip" id="cancelBuildBtn">Done</button>
+    </div>
+    <div class="blueprint-bar" id="blueprintBar">
+      <span class="bp-name" id="bpName">Belt Mk.1</span>
+      <span class="bp-desc" id="bpDesc">Moves items smoothly</span>
+      <span class="bp-tag" id="bpRate"></span>
+      <span class="bp-tag mw" id="bpPower"></span>
+      <span class="bp-tag" id="bpTerrain"></span>
     </div>
     <div class="dock-shell">
       <div class="dock-tabs" id="dockTabs">
@@ -588,7 +638,9 @@
     <button class="insp-close" id="inspClose" title="Close">&times;</button>
   </div>
   <div class="insp-sub" id="inspSub">1 Log &rarr; 1 Coal Briquette ($12)</div>
+  <div class="insp-status ok" id="inspStatusBadge">&#9679; Running</div>
   <div class="insp-meta" id="inspMeta"></div>
+  <div class="insp-recipe-row" id="inspRecipeRow"></div>
   <div class="insp-progress" id="inspProgressWrap">
     <div class="insp-progress-fill" id="inspProgressFill"></div>
   </div>
@@ -604,10 +656,12 @@
   <div class="insp-item-row" id="inspItemRow">
     <button class="insp-btn take" id="inspTakeBtn" style="display:none;">Take Items</button>
     <button class="insp-btn feed" id="inspFeedBtn" style="display:none;">Feed Held</button>
+    <button class="insp-btn flush" id="inspFlushBtn" style="display:none;" title="Clear buffered items inside this building">Flush</button>
   </div>
   <div class="insp-btns">
     <button class="insp-btn upgrade" id="inspUpgradeBtn">Upgrade $140</button>
     <button class="insp-btn move" id="inspMoveBtn" title="Move / Swap Building (F)">Move</button>
+    <button class="insp-btn copy" id="inspCopyBtn" title="Copy / Eyedropper (Q)">Copy</button>
     <button class="insp-btn rotate" id="inspRotateBtn" title="Rotate (R)">&#8635;</button>
     <button class="insp-btn demo" id="inspDemoBtn" title="Demolish (80% refund)">Del</button>
   </div>
@@ -671,7 +725,8 @@
         <div class="control-item"><span class="kbd">Click &#128142;</span> Collect Cryo Slug</div>
         <div class="control-item"><span class="kbd">M</span> Toggle Minimap</div>
         <div class="control-item"><span class="kbd">Click Ice</span> Unlock new sector</div>
-        <div class="control-item"><span class="kbd">Esc</span> Select &middot; <span class="kbd">X</span> Delete</div>
+        <div class="control-item"><span class="kbd">Esc</span> / <span class="kbd">Right-Click</span> Cancel</div>
+        <div class="control-item"><span class="kbd">Click &#9889;</span> Find starved generator</div>
       </div>
       <button class="reset-save-btn" id="resetSaveBtn">Reset Factory &amp; Clear Auto-Save</button>
     </div>
@@ -983,6 +1038,10 @@
     lastToastText: '',
     lastToastTime: 0,
     minimapVisible: true,
+    quality: 'hd',
+    fps: 60,
+    hoverDockId: null,
+    starvedCycleIdx: 0,
 
     // Free 3D Orbit Camera
     camTargetX: 7.0, camTargetZ: 13.6,
@@ -1087,7 +1146,7 @@
   let lastIsMobile = window.innerWidth < 720;
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, state.quality === 'eco' ? 1.25 : 2);
     vw = rect.width || window.innerWidth;
     vh = rect.height || window.innerHeight;
     canvas.width = Math.max(1, Math.floor(vw * dpr));
@@ -1153,6 +1212,7 @@
       anim: Math.random() * Math.PI * 2,
       inputs: {},
       activeRecipeIdx: 0,
+      lockedRecipeIdx: -1, // -1 = Auto
       outPile: [],
       beltItems: [],
       hopperPile: [],
@@ -1187,10 +1247,15 @@
     return Math.round(def.power * Math.pow(1.45, b.shards || 0));
   }
 
-  function machineAllowedInput(def, itemType) {
+  function machineAllowedInput(def, itemType, b = null) {
     if (def.fuelItem) return itemType === def.fuelItem;
     if (def.inputs) return !!def.inputs[itemType];
-    if (def.recipes) return def.recipes.some(rec => !!rec.inputs[itemType]);
+    if (def.recipes) {
+      if (b && b.lockedRecipeIdx >= 0 && def.recipes[b.lockedRecipeIdx]) {
+        return !!def.recipes[b.lockedRecipeIdx].inputs[itemType];
+      }
+      return def.recipes.some(rec => !!rec.inputs[itemType]);
+    }
     return false;
   }
 
@@ -1267,23 +1332,66 @@
     const entry = state.undoStack.pop();
     if (entry.kind === 'place') {
       const tile = getTile(entry.col, entry.row);
-      if (tile) {
-        if (entry.prevBelt) {
-          const restored = createBuilding(entry.prevBelt.type, entry.col, entry.row, entry.prevBelt.dir);
-          if (tile.building?.beltItems) restored.beltItems = tile.building.beltItems;
-          tile.building = restored;
-        } else {
-          tile.building = null;
-        }
+      // Guard against free-cash exploit if the placed building was already deleted or replaced
+      if (!tile || (entry.ref && tile.building !== entry.ref)) {
+        updateRotateBar();
+        return state.undoStack.length > 0 ? performUndo() : false;
       }
-      state.cash += entry.cost;
+      const b = tile.building;
+      let totalRefund = entry.cost;
+      if (b) {
+        const def = BUILDINGS[b.type];
+        if (def.upgradeCosts) for (let i = 0; i < b.level - 1; i++) totalRefund += def.upgradeCosts[i];
+        if (b.shards > 0) state.shards += b.shards;
+      }
+      if (entry.prevBelt) {
+        const restored = createBuilding(entry.prevBelt.type, entry.col, entry.row, entry.prevBelt.dir);
+        if (b?.beltItems) restored.beltItems = b.beltItems;
+        tile.building = restored;
+      } else {
+        tile.building = null;
+      }
+      state.cash += totalRefund;
       const wp = gridToWorld(entry.col + 0.5, entry.row + 0.5, 24);
-      state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `Undo +$${entry.cost}`, color: '#ffe099', life: 1.2 });
+      state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `Undo +$${totalRefund}`, color: '#ffe099', life: 1.2 });
       spawnBurst(entry.col + 0.5, entry.row + 0.5, 14, '#ffe099', 10);
       if (state.selectedTile && state.selectedTile.col === entry.col && state.selectedTile.row === entry.row) {
         state.selectedTile = null; updateInspector();
       }
       SFX.del();
+      saveGame();
+    } else if (entry.kind === 'demolish') {
+      const tile = getTile(entry.col, entry.row);
+      if (!tile || tile.building) {
+        updateRotateBar();
+        return state.undoStack.length > 0 ? performUndo() : false;
+      }
+      if (state.cash < entry.refund) {
+        state.undoStack.push(entry);
+        SFX.err(); addToast(`Need $${entry.refund} to undo demolish`);
+        updateRotateBar();
+        return false;
+      }
+      state.cash -= entry.refund;
+      const sn = entry.snapshot;
+      const restored = createBuilding(sn.type, entry.col, entry.row, sn.dir);
+      restored.level = sn.level;
+      restored.lockedRecipeIdx = typeof sn.lockedRecipeIdx === 'number' ? sn.lockedRecipeIdx : -1;
+      const reclaimShards = Math.min(state.shards, entry.refundedShards || 0);
+      restored.shards = reclaimShards;
+      state.shards -= reclaimShards;
+      restored.inputs = { ...sn.inputs };
+      restored.fuel = sn.fuel || 0;
+      restored.storeItems = [...(sn.storeItems || [])];
+      restored.hopperPile = [...(sn.hopperPile || [])];
+      restored.beltItems = [...(sn.beltItems || [])];
+      restored.outPile = [...(sn.outPile || [])];
+      restored.justPlaced = 1.0;
+      tile.building = restored;
+      const wp = gridToWorld(entry.col + 0.5, entry.row + 0.5, 24);
+      state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: 'Restored!', color: '#7af4ff', life: 1.2 });
+      spawnBurst(entry.col + 0.5, entry.row + 0.5, 14, '#7af4ff', 10);
+      SFX.build();
       saveGame();
     } else if (entry.kind === 'move') {
       const srcTile = getTile(entry.srcCol, entry.srcRow);
@@ -1493,7 +1601,7 @@
     if (check.replaceBelt) b.beltItems = tile.building.beltItems;
     tile.building = b;
     if (!free) {
-      recordUndo({ kind: 'place', col, row, cost, prevBelt });
+      recordUndo({ kind: 'place', col, row, cost, prevBelt, ref: b });
       if (def.isBelt) SFX.belt(); else SFX.build();
       spawnBurst(col + 0.5, row + 0.5, 10, '#e8f4ff', 6);
       saveGame();
@@ -1509,15 +1617,24 @@
     let invested = def.cost;
     if (def.upgradeCosts) for (let i = 0; i < b.level - 1; i++) invested += def.upgradeCosts[i];
     const refund = Math.round(invested * 0.8);
+    const refundedShards = b.shards || 0;
+    const snapshot = {
+      type: b.type, dir: b.dir, level: b.level, shards: refundedShards,
+      lockedRecipeIdx: b.lockedRecipeIdx ?? -1,
+      inputs: { ...(b.inputs || {}) }, fuel: b.fuel || 0,
+      storeItems: [...(b.storeItems || [])], hopperPile: [...(b.hopperPile || [])],
+      beltItems: [...(b.beltItems || [])], outPile: [...(b.outPile || [])],
+    };
     state.cash += refund;
-    if (b.shards > 0) {
-      state.shards += b.shards;
-      addToast(`Refunded ${b.shards} Cryo Shard${b.shards > 1 ? 's' : ''}`);
+    if (refundedShards > 0) {
+      state.shards += refundedShards;
+      addToast(`Refunded ${refundedShards} Cryo Shard${refundedShards > 1 ? 's' : ''}`);
     }
     const w = gridToWorld(col + 0.5, row + 0.5, 22);
     state.popups.push({ x: w.x, y: w.y, z: w.z, text: `+$${refund}`, color: '#8af59a', life: 1.1 });
     spawnBurst(col + 0.5, row + 0.5, 18, '#ffd27d', 10);
     tile.building = null;
+    recordUndo({ kind: 'demolish', col, row, refund, refundedShards, snapshot });
     if (state.selectedTile && state.selectedTile.col === col && state.selectedTile.row === row) {
       state.selectedTile = null; updateInspector();
     }
@@ -1582,33 +1699,16 @@
   // WORLD PROPS, SLUGS, STARTER FACTORY
   // =========================================================================
   function buildWorldProps() {
+    // Wilderness scenery is baked into static GPU vertex batches in buildStaticNatureBatches()!
     state.snowProps = [];
-    // Stylized pines framing all 4 quadrants
-    const pineSpots = [
-      [-1.5, 1.8, 1.0], [-1.6, 5.2, 1.1], [-1.4, 9.6, 0.95], [-1.5, 14.0, 1.08], [-1.6, 17.8, 1.0],
-      [2.0, -1.7, 1.05], [6.2, -1.8, 1.12], [11.0, -1.6, 0.94], [15.8, -1.8, 1.15], [20.4, -1.5, 1.02], [24.6, -1.7, 1.08],
-      [27.4, 1.6, 1.0], [27.5, 5.8, 1.12], [27.3, 10.6, 0.95], [27.6, 14.8, 1.14], [27.2, 18.4, 1.0],
-      [1.2, 23.2, 1.0], [7.8, 23.4, 0.9], [16.5, 23.2, 1.05], [24.5, 23.0, 0.96],
-    ];
-    for (const [c, r, s] of pineSpots) state.snowProps.push({ kind: 'pine', col: c, row: r, scale: s });
-
-    const crystals = [
-      [4.2, -1.3, 0.95], [13.2, -1.4, 1.1], [22.8, -1.3, 0.92],
-      [27.1, 3.8, 0.98], [27.0, 12.6, 1.05], [27.2, 16.9, 0.85],
-      [24.4, 21.6, 1.0], [-1.4, 7.6, 0.88], [13.5, 23.3, 0.92]
-    ];
-    for (const [c, r, s] of crystals) state.snowProps.push({ kind: 'crystal', col: c, row: r, scale: s });
-
-    // Wooden palisade fence lining outer deck perimeter
     state.fences = [];
-    for (let c = 0.05; c < GRID_W; c += 0.34) state.fences.push({ col: c, row: -0.06 });
-    for (let r = 0.05; r < GRID_H; r += 0.34) state.fences.push({ col: GRID_W + 0.06, row: r });
-    for (let r = 0.15; r < 11.5; r += 0.34) state.fences.push({ col: -0.06, row: r });
-    for (let c = 23.5; c < GRID_W - 0.05; c += 0.34) state.fences.push({ col: c, row: GRID_H + 0.04 });
-
-    // Warm arctic streetlamps along the loading bay road
-    state.lamps = [];
-    for (let c = 2.0; c <= 23.5; c += 4.3) state.lamps.push({ col: c, row: GRID_H + 2.35 });
+    // Compact FICSIT outpost amber beacon tripods framing the two loading bays
+    state.lamps = [
+      { col: 1.9,  row: GRID_H + 0.06 },
+      { col: 11.9, row: GRID_H + 0.06 },
+      { col: 13.1, row: GRID_H + 0.06 },
+      { col: 23.3, row: GRID_H + 0.06 },
+    ];
   }
 
   function initSlugs() {
@@ -1892,7 +1992,7 @@
     }
     if (def.inputs || def.recipes) {
       if (fromDir === target.dir) return false;
-      if (!machineAllowedInput(def, itemType)) return false;
+      if (!machineAllowedInput(def, itemType, target)) return false;
       return (target.inputs[itemType] || 0) < 8;
     }
     return false;
@@ -1912,6 +2012,10 @@
   function pickMachineRecipe(b, def) {
     if (def.inputs || !def.recipes) {
       return def.inputs ? { inputs: def.inputs, output: def.output, cycle: def.cycle } : { inputs: null, output: def.output, cycle: def.cycle };
+    }
+    if (b.lockedRecipeIdx >= 0 && def.recipes[b.lockedRecipeIdx]) {
+      b.activeRecipeIdx = b.lockedRecipeIdx;
+      return def.recipes[b.lockedRecipeIdx];
     }
     // Prefer a recipe with all inputs ready
     for (let i = 0; i < def.recipes.length; i++) {
@@ -1977,6 +2081,13 @@
     for (const cr of state.crates) {
       cr.age += dt;
       if (cr.z > 0) { cr.vz += 180 * dt; cr.z = Math.max(0, cr.z - cr.vz * dt); }
+    }
+
+    // Unoccupied geothermal vent steam (moved out of render pass for deterministic FPS-independent particles)
+    for (const d of DEPOSITS) {
+      if (d.kind === 'geothermal' && !state.grid[d.row][d.col].building && Math.random() < dt * 2.2) {
+        spawnSmoke(d.col + 0.5, d.row + 0.5, 8, '#eef8ff', 8);
+      }
     }
 
     // 1. Power Grid Pass
@@ -2326,7 +2437,7 @@
             const def = BUILDINGS[b.type];
             let wants = false;
             if (b.type === 'coalgen' && hasCoal && b.fuel < 4) wants = true;
-            else if ((def.inputs || def.recipes) && w.carry.some(it => machineAllowedInput(def, it) && (b.inputs[it] || 0) < 4)) wants = true;
+            else if ((def.inputs || def.recipes) && w.carry.some(it => machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 4)) wants = true;
             if (wants) {
               const dd = Math.hypot(c + 0.5 - w.col, r + 0.5 - w.row);
               if (dd < bestD) { bestD = dd; targetB = b; }
@@ -2426,7 +2537,7 @@
           } else if (def.inputs || def.recipes) {
             for (let i = w.carry.length - 1; i >= 0; i--) {
               const it = w.carry[i];
-              if (machineAllowedInput(def, it) && (b.inputs[it] || 0) < 8) {
+              if (machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 8) {
                 w.carry.splice(i, 1); b.inputs[it] = (b.inputs[it] || 0) + 1; fed = true;
               }
             }
@@ -2467,7 +2578,7 @@
           t: b.type, c, r, d: b.dir, l: b.level, s: b.shards || 0,
           i: b.inputs, p: b.progress, f: b.fuel,
           bi: b.beltItems, hp: b.hopperPile, si: b.storeItems,
-          sb: b.splitBuf, op: b.outPile
+          sb: b.splitBuf, op: b.outPile, lr: b.lockedRecipeIdx ?? -1
         });
       }
       const data = {
@@ -2510,7 +2621,7 @@
           b.level = sb.l || 1; b.shards = sb.s || 0;
           b.inputs = sb.i || b.inputs; b.progress = sb.p || 0; b.fuel = sb.f || 0;
           b.beltItems = sb.bi || []; b.hopperPile = sb.hp || []; b.storeItems = sb.si || [];
-          b.splitBuf = sb.sb || []; b.outPile = sb.op || [];
+          b.splitBuf = sb.sb || []; b.outPile = sb.op || []; b.lockedRecipeIdx = typeof sb.lr === 'number' ? sb.lr : -1;
           state.grid[sb.r][sb.c].building = b;
         }
       }
@@ -2772,38 +2883,59 @@
           // Subtle rib wear lines
           base += sin(v * 37.7) * 0.012;
         } else if (uTexMode > 1.5 && uTexMode < 2.5) {
-          // 2: Terracotta factory deck with crisp tile grid & sector dividers
+          // 2: Satisfactory Alpine Tundra Clearing (moss, shale rock & snow pockets)
+          float p1 = sin(vWorldPos.x * 0.34 + cos(vWorldPos.z * 0.28) * 1.1);
+          float p2 = cos(vWorldPos.z * 0.41 - sin(vWorldPos.x * 0.31) * 0.9);
+          float p3 = sin((vWorldPos.x + vWorldPos.z) * 0.85) * 0.5 + 0.5;
+          float n = p1 * 0.4 + p2 * 0.38 + (p3 - 0.5) * 0.32;
+          vec3 moss = vec3(0.34, 0.48, 0.35);
+          vec3 meadow = vec3(0.42, 0.54, 0.37);
+          vec3 shale = vec3(0.49, 0.47, 0.43);
+          vec3 snow = vec3(0.78, 0.85, 0.91);
+          base = mix(moss, meadow, smoothstep(-0.4, 0.25, n));
+          base = mix(base, shale, smoothstep(0.18, 0.52, p3 * 0.7 - p1 * 0.35) * 0.58);
+          base = mix(base, snow, smoothstep(0.28, 0.72, p2 * 0.65 + p1 * 0.45) * 0.68);
+          // Subtle natural grain speckle
+          base += sin(vWorldPos.x * 3.7) * cos(vWorldPos.z * 4.1) * 0.018;
+          // Holographic FICSIT survey grid (whisper-faint in Select, crisp cyan in Build!)
           float gx = abs(fract(vWorldPos.x + 0.5) - 0.5);
           float gz = abs(fract(vWorldPos.z + 0.5) - 0.5);
-          float checker = mod(floor(vWorldPos.x) + floor(vWorldPos.z), 2.0);
-          base += (checker - 0.5) * 0.025;
-          float line = max(smoothstep(0.465, 0.492, gx), smoothstep(0.465, 0.492, gz));
-          vec3 lineCol = mix(vec3(0.62, 0.46, 0.37), vec3(0.98, 0.93, 0.88), uStrongGrid);
-          base = mix(base, lineCol, line * (0.28 + uStrongGrid * 0.34));
-          // Sector divider white dashed seams (x=13, z=8)
-          float sx = smoothstep(0.075, 0.025, abs(vWorldPos.x - 13.0)) * step(0.42, fract(vWorldPos.z * 0.9));
-          float sz = smoothstep(0.075, 0.025, abs(vWorldPos.z - 8.0)) * step(0.42, fract(vWorldPos.x * 0.9));
-          base = mix(base, vec3(1.0, 0.98, 0.96), max(sx, sz) * 0.72);
+          float line = max(smoothstep(0.47, 0.494, gx), smoothstep(0.47, 0.494, gz));
+          vec3 gridCol = mix(vec3(0.25, 0.36, 0.30), vec3(0.36, 0.86, 1.0), uStrongGrid);
+          base = mix(base, gridCol, line * (0.06 + uStrongGrid * 0.44));
+          // Subtle amber/white dashed sector boundary seams (x=13, z=8)
+          float sx = smoothstep(0.065, 0.02, abs(vWorldPos.x - 13.0)) * step(0.46, fract(vWorldPos.z * 0.85));
+          float sz = smoothstep(0.065, 0.02, abs(vWorldPos.z - 8.0)) * step(0.46, fract(vWorldPos.x * 0.85));
+          base = mix(base, mix(vec3(0.96, 0.72, 0.28), vec3(1.0, 0.96, 0.86), 0.35), max(sx, sz) * (0.28 + uStrongGrid * 0.52));
         } else if (uTexMode > 2.5 && uTexMode < 3.5) {
-          // 3: Front asphalt road with crisp dashed white lane centerline
-          float dash = step(0.48, fract(vWorldPos.x * 0.38));
-          float line = smoothstep(0.09, 0.04, abs(vWorldPos.z - 21.45)) * dash;
-          base = mix(base, vec3(0.94, 0.97, 1.0), line * 0.82);
-        } else if (uTexMode > 3.5 && uTexMode < 4.5) {
-          // 4: Side asphalt road with dashed lane centerline
-          float dash = step(0.48, fract(vWorldPos.z * 0.38));
-          float line = smoothstep(0.09, 0.04, abs(vWorldPos.x + 1.62)) * dash;
-          base = mix(base, vec3(0.94, 0.97, 1.0), line * 0.82);
+          // 3: Compacted Wilderness Dirt & Frost-Gravel Expedition Trail with rover tire ruts
+          float grit = sin(vWorldPos.x * 4.3 + cos(vWorldPos.z * 5.1)) * cos(vWorldPos.z * 6.2) * 0.035;
+          vec3 dirt = vec3(0.41, 0.37, 0.32) + grit;
+          float rut1 = smoothstep(0.24, 0.05, abs(vWorldPos.z - 20.68));
+          float rut2 = smoothstep(0.24, 0.05, abs(vWorldPos.z - 21.38));
+          dirt = mix(dirt, vec3(0.27, 0.24, 0.21), max(rut1, rut2) * 0.65);
+          // Snowy blended trail shoulders
+          float edge = smoothstep(0.68, 1.18, abs(vWorldPos.z - 21.02) + sin(vWorldPos.x * 0.8) * 0.14);
+          base = mix(dirt, vec3(0.75, 0.83, 0.89), edge * 0.85);
         } else if (uTexMode > 4.5 && uTexMode < 5.5) {
-          // 5: Striped Loading Bay hazard zone
-          float border = max(smoothstep(0.44, 0.49, abs(vUV.x - 0.5)), smoothstep(0.40, 0.49, abs(vUV.y - 0.5)));
-          float diag = step(0.56, fract((vWorldPos.x + vWorldPos.z * 0.65) * 1.15));
-          base = mix(base, vec3(0.92, 0.96, 1.0), diag * 0.48);
-          base = mix(base, vec3(0.96, 0.98, 1.0), border * 0.85);
+          // 5: FICSIT Outpost Steel Dock Grating with amber/dark hazard trim
+          float grate = step(0.5, fract(vWorldPos.x * 3.0)) * step(0.5, fract(vWorldPos.z * 3.0));
+          base = mix(base, base * 1.18, grate * 0.28);
+          float border = smoothstep(0.38, 0.48, abs(vUV.y - 0.5));
+          float chev = step(0.52, fract((vWorldPos.x + vWorldPos.z) * 1.6));
+          vec3 haz = mix(vec3(0.14, 0.16, 0.20), vec3(0.95, 0.62, 0.10), chev);
+          base = mix(base, haz, border * 0.9);
         } else if (uTexMode > 5.5 && uTexMode < 6.5) {
-          // 6: Outer snow plain with soft drifted ripples
-          float wave = sin(vWorldPos.x * 0.22 + sin(vWorldPos.z * 0.19)) * cos(vWorldPos.z * 0.2);
-          base += wave * 0.025;
+          // 6: Outer Alpine Valley Floor (snow drifts, pine moss, rocky scree)
+          float w1 = sin(vWorldPos.x * 0.14 + sin(vWorldPos.z * 0.12) * 1.3);
+          float w2 = cos(vWorldPos.z * 0.16 - cos(vWorldPos.x * 0.13) * 1.1);
+          float wave = w1 * w2;
+          vec3 snow = vec3(0.76, 0.84, 0.91);
+          vec3 frostMoss = vec3(0.36, 0.49, 0.40);
+          vec3 scree = vec3(0.47, 0.50, 0.52);
+          base = mix(snow, frostMoss, smoothstep(0.15, 0.68, w1 * 0.6 + w2 * 0.5) * 0.52);
+          base = mix(base, scree, smoothstep(0.45, 0.85, -wave) * 0.28);
+          base += wave * 0.028;
         }
 
         vec3 col;
@@ -2815,14 +2947,14 @@
           vec3 V = normalize(uCamPos - vWorldPos);
           float ndl = max(dot(N, L), 0.0);
           float shadow = getShadow(N);
-          // Soft hemisphere arctic fill (warm sun + bright blue sky + cool snow bounce)
+          // Warm alpine sunlight + crisp cool cerulean sky/snow bounce
           float hemi = N.y * 0.5 + 0.5;
-          vec3 ambient = mix(vec3(0.38, 0.46, 0.58), vec3(0.56, 0.64, 0.75), hemi);
-          vec3 sun = vec3(0.54, 0.52, 0.47) * ndl * (0.36 + 0.64 * shadow);
+          vec3 ambient = mix(vec3(0.34, 0.44, 0.56), vec3(0.55, 0.66, 0.78), hemi);
+          vec3 sun = vec3(0.68, 0.61, 0.50) * ndl * (0.34 + 0.66 * shadow);
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(N, H), 0.0), uShininess) * uSpec * (0.35 + 0.65 * shadow);
+          float spec = pow(max(dot(N, H), 0.0), uShininess) * uSpec * (0.32 + 0.68 * shadow);
           float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.16;
-          col = base * (ambient + sun) + vec3(1.0, 0.99, 0.96) * spec + vec3(0.74, 0.90, 1.0) * rim + uEmissive;
+          col = base * (ambient + sun) + vec3(1.0, 0.96, 0.88) * spec + vec3(0.70, 0.89, 1.0) * rim + uEmissive;
         }
 
         // Smooth arctic horizon fog
@@ -2835,20 +2967,29 @@
 
     const skyVS = `
       attribute vec2 aPos;
-      varying float vY;
+      varying vec2 vUV;
       void main() {
-        vY = aPos.y * 0.5 + 0.5;
+        vUV = aPos * 0.5 + 0.5;
         gl_Position = vec4(aPos, 0.9999, 1.0);
       }
     `;
     const skyFS = `
       precision mediump float;
-      varying float vY;
+      varying vec2 vUV;
+      uniform float uTime;
       void main() {
-        vec3 bot = vec3(0.79, 0.87, 0.95);
-        vec3 mid = vec3(0.69, 0.81, 0.93);
-        vec3 top = vec3(0.52, 0.70, 0.89);
-        vec3 c = vY < 0.55 ? mix(bot, mid, vY / 0.55) : mix(mid, top, (vY - 0.55) / 0.45);
+        float vY = vUV.y;
+        vec3 horizon = vec3(0.86, 0.89, 0.91);
+        vec3 mid = vec3(0.60, 0.78, 0.92);
+        vec3 zenith = vec3(0.32, 0.56, 0.84);
+        vec3 warmBand = vec3(0.96, 0.87, 0.76);
+        vec3 c = vY < 0.42 ? mix(warmBand, horizon, vY / 0.42) : (vY < 0.74 ? mix(horizon, mid, (vY - 0.42) / 0.32) : mix(mid, zenith, (vY - 0.74) / 0.26));
+        // Soft sunlit arctic glow & wispy cloud bands
+        vec2 sunPos = vec2(0.76, 0.78);
+        float sd = length((vUV - sunPos) * vec2(1.4, 1.0));
+        c += vec3(1.0, 0.95, 0.82) * exp(-sd * sd * 24.0) * 0.42;
+        float cl = sin(vUV.x * 11.0 + uTime * 0.025 + sin(vY * 22.0)) * cos(vY * 14.0);
+        c = mix(c, vec3(0.96, 0.98, 1.0), smoothstep(0.38, 0.85, cl) * smoothstep(0.45, 0.72, vY) * 0.22);
         gl_FragColor = vec4(c, 1.0);
       }
     `;
@@ -2863,6 +3004,7 @@
     GL_LOC.aNorm = gl.getAttribLocation(mainProg, 'aNorm');
     GL_LOC.aUV = gl.getAttribLocation(mainProg, 'aUV');
     GL_LOC.skyPos = gl.getAttribLocation(skyProg, 'aPos');
+    GL_LOC.skyTime = gl.getUniformLocation(skyProg, 'uTime');
 
     // WebGL2 Shadow Map Setup
     if (isWebGL2) {
@@ -2953,7 +3095,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, vboUV); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
-      return { vboPos, vboNorm, vboUV, ibo, count: idx.length };
+      return { vboPos, vboNorm, vboUV, ibo, count: idx.length, raw: { pos, norm, uv, idx } };
     };
     return { pos, norm, uv, idx, pushV, addTri, addQuad, upload };
   }
@@ -3192,6 +3334,7 @@
       sphere: geoSphere(0.5, 10, 14),
       octa: geoOctahedron(0.5, 1.35),
       plane: geoPlane(1, 1),
+      mountain: geoCylinder(0.04, 0.54, 1, 7, true),
       skyQuad: (() => {
         const b = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -3199,11 +3342,206 @@
         return b;
       })(),
     };
+    buildStaticNatureBatches();
   }
 
-  // Draw Call Helper
+  // Static Geometry Batcher (auto-chunks at 60k vertices for Uint16 WebGL1/2 compatibility)
+  function createBatchBuilder() {
+    const chunks = [];
+    let cur = { pos: [], norm: [], uv: [], idx: [] };
+    const flush = () => {
+      if (cur.idx.length === 0) return;
+      const vboPos = gl.createBuffer(), vboNorm = gl.createBuffer(), vboUV = gl.createBuffer(), ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboPos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cur.pos), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cur.norm), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboUV); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cur.uv), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(cur.idx), gl.STATIC_DRAW);
+      chunks.push({ vboPos, vboNorm, vboUV, ibo, count: cur.idx.length });
+      cur = { pos: [], norm: [], uv: [], idx: [] };
+    };
+    const stamp = (mesh, tx, ty, tz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+      const r = mesh.raw;
+      const vc = r.pos.length / 3;
+      if ((cur.pos.length / 3) + vc > 60000) flush();
+      M4.trs(mModel, tx, ty, tz, rx, ry, rz, sx, sy, sz);
+      M4.normalMat3(mNorm, mModel);
+      const baseV = cur.pos.length / 3;
+      for (let i = 0; i < r.pos.length; i += 3) {
+        const px = r.pos[i], py = r.pos[i+1], pz = r.pos[i+2];
+        cur.pos.push(
+          mModel[0]*px + mModel[4]*py + mModel[8]*pz + mModel[12],
+          mModel[1]*px + mModel[5]*py + mModel[9]*pz + mModel[13],
+          mModel[2]*px + mModel[6]*py + mModel[10]*pz + mModel[14]
+        );
+        const nx = r.norm[i], ny = r.norm[i+1], nz = r.norm[i+2];
+        const txN = mNorm[0]*nx + mNorm[3]*ny + mNorm[6]*nz;
+        const tyN = mNorm[1]*nx + mNorm[4]*ny + mNorm[7]*nz;
+        const tzN = mNorm[2]*nx + mNorm[5]*ny + mNorm[8]*nz;
+        const nl = Math.hypot(txN, tyN, tzN) || 1;
+        cur.norm.push(txN / nl, tyN / nl, tzN / nl);
+      }
+      for (let i = 0; i < r.uv.length; i++) cur.uv.push(r.uv[i]);
+      for (let i = 0; i < r.idx.length; i++) cur.idx.push(r.idx[i] + baseV);
+    };
+    const build = () => { flush(); return chunks; };
+    return { stamp, build };
+  }
+
+  let NATURE = {};
+  const ID_MAT4 = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  const ID_MAT3 = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+
+  function buildStaticNatureBatches() {
+    // Deterministic seeded PRNG for lush organic wilderness layout
+    let seed = 42197;
+    const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+    const isClear = (x, z, pad = 1.4) => {
+      if (x > -pad && x < GRID_W + pad && z > -pad && z < GRID_H + pad) return false;
+      if (z > 19.3 && z < 22.8 && x > -16 && x < 42) return false; // Expedition haul trail clear
+      return true;
+    };
+
+    const bMtnRock = createBatchBuilder(), bMtnSnow = createBatchBuilder();
+    const bTrunks = createBatchBuilder(), bPineDark = createBatchBuilder(), bPineMid = createBatchBuilder(), bPineSnow = createBatchBuilder();
+    const bRocks = createBatchBuilder(), bLogs = createBatchBuilder();
+    const bBioStem = createBatchBuilder(), bBioCap = createBatchBuilder();
+    const bRiver = createBatchBuilder();
+
+    // 1. Craggy Alpine Mountains & Ridges encircling the valley (360°)
+    const peaks = [
+      [-36, -24, 19, 11.5], [-18, -32, 22, 13.0], [-2, -35, 19, 11.0], [16, -34, 24, 14.0], [34, -30, 21, 12.0], [50, -22, 18, 10.5],
+      [54, -4, 19, 10.8], [56, 12, 22, 12.4], [52, 29, 19, 10.2], [44, 43, 20, 11.0],
+      [28, 50, 22, 12.5], [10, 52, 20, 10.6], [-8, 50, 21, 11.8], [-26, 44, 19, 10.4],
+      [-38, 28, 20, 11.2], [-42, 12, 22, 12.2], [-40, -6, 20, 11.0],
+      // Secondary foothill shoulders
+      [-26, -16, 11, 6.2], [4, -22, 12, 5.8], [26, -20, 13, 6.4], [40, 2, 11, 5.4], [-30, 2, 12, 6.0],
+    ];
+    for (let i = 0; i < peaks.length; i++) {
+      const [px, pz, pw, ph] = peaks[i];
+      const ry = rng() * Math.PI * 2;
+      bMtnRock.stamp(MESH.mountain, px, ph * 0.42 - 0.4, pz, pw, ph, pw * (0.85 + rng() * 0.3), 0, ry, 0);
+      bMtnSnow.stamp(MESH.mountain, px, ph * 0.72 - 0.4, pz, pw * 0.46, ph * 0.45, pw * 0.46, 0, ry + 0.15, 0);
+    }
+
+    // 2. Winding Frozen Glacial Meltwater River sweeping around West -> NW Bend -> North banks
+    const riverPts = [];
+    const addRiverDisc = (rx, rz, w, ang) => {
+      riverPts.push([rx, rz, w * 0.5]);
+      bRiver.stamp(MESH.cyl, rx, -0.315, rz, w, 0.05, w, 0, ang, 0);
+    };
+    for (let i = 0; i <= 38; i++) {
+      const t = i / 38;
+      const rz = 32 - t * 31.5; // 32 -> 0.5
+      if (rz > 19.3 && rz < 22.8) continue; // road ford bridge section
+      const rx = -5.8 + Math.sin((rz - 0.5) * 0.24) * 1.1;
+      const w = 2.75 + Math.sin(t * Math.PI * 3.0) * 0.35;
+      addRiverDisc(rx, rz, w, t * 1.3);
+    }
+    for (let i = 1; i < 20; i++) {
+      const u = i / 20;
+      const a = Math.PI + u * Math.PI * 0.5; // PI -> 1.5*PI around (0.5, 0.5)
+      const rad = 6.3 + Math.sin(u * Math.PI) * 0.35;
+      const rx = 0.5 + Math.cos(a) * rad;
+      const rz = 0.5 + Math.sin(a) * rad;
+      addRiverDisc(rx, rz, 2.75, a);
+    }
+    for (let i = 0; i <= 42; i++) {
+      const t = i / 42;
+      const rx = 0.5 + t * 35.5; // 0.5 -> 36.0
+      const rz = -5.8 - Math.sin((rx - 0.5) * 0.22) * 1.1;
+      const w = 2.65 + Math.cos(t * Math.PI * 2.6) * 0.35;
+      addRiverDisc(rx, rz, w, t * 1.1);
+    }
+
+    // 3. Lush Layered Pine & Spruce Groves (64 trees!)
+    const stampPine = (x, z, s) => {
+      const y0 = -0.34, ry = rng() * Math.PI * 2;
+      bTrunks.stamp(MESH.cylLow, x, y0 + 0.28 * s, z, 0.2 * s, 0.56 * s, 0.2 * s, 0, ry, 0);
+      bPineDark.stamp(MESH.cone, x, y0 + 0.88 * s, z, 1.15 * s, 0.78 * s, 1.15 * s, 0, ry, 0);
+      bPineSnow.stamp(MESH.cone, x, y0 + 1.02 * s, z, 0.88 * s, 0.44 * s, 0.88 * s, 0, ry + 0.2, 0);
+      bPineMid.stamp(MESH.cone, x, y0 + 1.32 * s, z, 0.9 * s, 0.68 * s, 0.9 * s, 0, ry + 0.5, 0);
+      bPineSnow.stamp(MESH.cone, x, y0 + 1.44 * s, z, 0.66 * s, 0.38 * s, 0.66 * s, 0, ry + 0.7, 0);
+      bPineMid.stamp(MESH.cone, x, y0 + 1.72 * s, z, 0.62 * s, 0.6 * s, 0.62 * s, 0, ry + 1.0, 0);
+      bPineSnow.stamp(MESH.cone, x, y0 + 1.84 * s, z, 0.42 * s, 0.32 * s, 0.42 * s, 0, ry + 1.2, 0);
+    };
+    let placedPines = 0, tries = 0;
+    while (placedPines < 64 && tries < 400) {
+      tries++;
+      const angle = rng() * Math.PI * 2;
+      const band = rng();
+      let x, z;
+      if (band < 0.65) {
+        // Inner forest ring hugging the alpine clearing
+        const side = Math.floor(rng() * 4);
+        if (side === 0) { x = -1.6 - rng() * 6.5; z = -6 + rng() * 34; }
+        else if (side === 1) { x = GRID_W + 1.6 + rng() * 6.5; z = -6 + rng() * 34; }
+        else if (side === 2) { x = -8 + rng() * (GRID_W + 16); z = -1.6 - rng() * 6.5; }
+        else { x = -6 + rng() * (GRID_W + 12); z = GRID_H + 3.2 + rng() * 6.5; }
+      } else {
+        x = 13 + Math.cos(angle) * (20 + rng() * 14);
+        z = 10 + Math.sin(angle) * (17 + rng() * 13);
+      }
+      if (!isClear(x, z, 1.5)) continue;
+      // Avoid river channel
+      if (riverPts.some(p => (x - p[0]) * (x - p[0]) + (z - p[1]) * (z - p[1]) < (p[2] + 0.55) * (p[2] + 0.55))) continue;
+      stampPine(x, z, 0.78 + rng() * 0.62);
+      placedPines++;
+    }
+
+    // 4. Natural Granite Boulders, Cliff Ledges & Fallen Mossy Logs hugging clearing border
+    for (let i = 0; i < 42; i++) {
+      const side = i % 4;
+      let x, z;
+      if (side === 0) { x = -0.8 - rng() * 2.2; z = rng() * GRID_H; }
+      else if (side === 1) { x = GRID_W + 0.8 + rng() * 2.2; z = rng() * GRID_H; }
+      else if (side === 2) { x = rng() * GRID_W; z = -0.8 - rng() * 2.2; }
+      else { x = -4 + rng() * (GRID_W + 8); z = GRID_H + 2.8 + rng() * 2.2; }
+      if (!isClear(x, z, 0.75)) continue;
+      const sx = 0.55 + rng() * 0.9, sy = 0.35 + rng() * 0.58, sz = 0.5 + rng() * 0.85;
+      bRocks.stamp(MESH.octa, x, sy * 0.25 - 0.34, z, sx, sy, sz, (rng()-0.5)*0.4, rng()*Math.PI*2, (rng()-0.5)*0.4);
+    }
+    for (let i = 0; i < 8; i++) {
+      const side = i % 3;
+      const x = side === 0 ? -1.4 - rng() : side === 1 ? GRID_W + 1.4 + rng() : 2 + rng() * 22;
+      const z = side === 2 ? -1.4 - rng() : 2 + rng() * 16;
+      if (!isClear(x, z, 1.0)) continue;
+      bLogs.stamp(MESH.cylLow, x, -0.22, z, 0.24, 1.2 + rng() * 0.6, 0.24, Math.PI / 2, rng() * Math.PI, 0);
+    }
+
+    // 5. Bioluminescent Alien/Arctic Flora Clusters (signature Satisfactory vibe!)
+    for (let i = 0; i < 18; i++) {
+      const side = i % 4;
+      const x = side === 0 ? -1.3 - rng() * 3.5 : side === 1 ? GRID_W + 1.3 + rng() * 3.5 : rng() * GRID_W;
+      const z = side === 2 ? -1.3 - rng() * 3.5 : side === 3 ? GRID_H + 3.0 + rng() * 3.2 : rng() * GRID_H;
+      if (!isClear(x, z, 1.1)) continue;
+      const s = 0.65 + rng() * 0.55;
+      bBioStem.stamp(MESH.cylLow, x, -0.14 + 0.14 * s, z, 0.08 * s, 0.38 * s, 0.08 * s, 0, 0, (rng()-0.5)*0.25);
+      bBioCap.stamp(MESH.sphere, x, -0.14 + 0.38 * s, z, 0.36 * s, 0.18 * s, 0.36 * s, 0, rng()*3, 0);
+      bBioCap.stamp(MESH.octa, x + 0.22 * s, -0.16 + 0.16 * s, z - 0.12 * s, 0.2 * s, 0.32 * s, 0.2 * s, 0.2, rng()*3, -0.2);
+    }
+
+    NATURE = {
+      mtnRock: bMtnRock.build(),
+      mtnSnow: bMtnSnow.build(),
+      trunks: bTrunks.build(),
+      pineDark: bPineDark.build(),
+      pineMid: bPineMid.build(),
+      pineSnow: bPineSnow.build(),
+      rocks: bRocks.build(),
+      logs: bLogs.build(),
+      bioStem: bBioStem.build(),
+      bioCap: bBioCap.build(),
+      river: bRiver.build(),
+    };
+  }
+
+  // Draw Call Helper with VBO state caching & fast axis-aligned normals
   let inShadowPass = false;
+  let lastBoundMesh = null;
   function bindMesh(m) {
+    if (m === lastBoundMesh) return;
+    lastBoundMesh = m;
     if (inShadowPass) {
       gl.bindBuffer(gl.ARRAY_BUFFER, m.vboPos);
       gl.vertexAttribPointer(GL_LOC.shPos, 3, gl.FLOAT, false, 0, 0);
@@ -3223,12 +3561,38 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
   }
 
+  function drawBatch(chunks, color, opts = {}) {
+    if (!chunks || chunks.length === 0 || !gl) return;
+    if (inShadowPass && !opts.castShadow) return;
+    if (!inShadowPass) {
+      const c = rgb(color);
+      const em = opts.emissive ? rgb(opts.emissive) : [0, 0, 0];
+      gl.uniformMatrix4fv(GL_LOC.uModel, false, ID_MAT4);
+      gl.uniformMatrix3fv(GL_LOC.uNormMat, false, ID_MAT3);
+      gl.uniform4f(GL_LOC.uColor, c[0], c[1], c[2], opts.alpha ?? 1.0);
+      gl.uniform3f(GL_LOC.uEmissive, em[0] * (opts.emStr ?? 1), em[1] * (opts.emStr ?? 1), em[2] * (opts.emStr ?? 1));
+      gl.uniform1f(GL_LOC.uSpec, opts.spec ?? 0.14);
+      gl.uniform1f(GL_LOC.uShininess, opts.shine ?? 24.0);
+      gl.uniform1f(GL_LOC.uUnlit, opts.unlit ? 1.0 : 0.0);
+      gl.uniform1f(GL_LOC.uTexMode, opts.texMode ?? 0.0);
+      gl.uniform2f(GL_LOC.uUVOffset, 0.0, 0.0);
+    } else {
+      gl.uniformMatrix4fv(GL_LOC.shModel, false, ID_MAT4);
+    }
+    for (const ch of chunks) {
+      bindMesh(ch);
+      gl.drawElements(gl.TRIANGLES, ch.count, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+
   let curAlpha = 1.0, ghostMode = false;
   function drawM(mesh, tx, ty, tz, sx, sy, sz, color, opts = {}) {
     if (!mesh || !gl) return;
     const rx = opts.rx || 0, ry = opts.ry || 0, rz = opts.rz || 0;
     const alpha = (opts.alpha ?? 1.0) * curAlpha;
-    if (inShadowPass && alpha < 0.92) return;
+    if (inShadowPass) {
+      if (alpha < 0.92 || tx < -10 || tx > 36 || tz < -10 || tz > 32) return;
+    }
     M4.trs(mModel, tx, ty, tz, rx, ry, rz, sx, sy, sz);
     bindMesh(mesh);
     if (inShadowPass) {
@@ -3236,7 +3600,13 @@
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
       return;
     }
-    M4.normalMat3(mNorm, mModel);
+    if (rx === 0 && ry === 0 && rz === 0) {
+      mNorm[0] = 1 / (sx || 1); mNorm[1] = 0; mNorm[2] = 0;
+      mNorm[3] = 0; mNorm[4] = 1 / (sy || 1); mNorm[5] = 0;
+      mNorm[6] = 0; mNorm[7] = 0; mNorm[8] = 1 / (sz || 1);
+    } else {
+      M4.normalMat3(mNorm, mModel);
+    }
     const c = rgb(color);
     const em = opts.emissive ? rgb(opts.emissive) : [0, 0, 0];
     gl.uniformMatrix4fv(GL_LOC.uModel, false, mModel);
@@ -3417,8 +3787,9 @@
     drawM(bm.track, wx, 0, wz, 1, 1, 1, '#253040', {
       texMode: 1.0, uvY: b.beltOffset, emissive: chevCol, emStr: 0.25, spec: 0.18, shine: 12
     });
-    // Support foot stub on pad
-    drawM(MESH.box, wx, 0.045, wz, 0.36, 0.09, 0.36, '#394c66', { spec: 0.15 });
+    // Twin FICSIT industrial belt stanchions anchored to ground
+    drawM(MESH.box, wx, 0.045, wz, 0.42, 0.09, 0.36, '#354558', { spec: 0.22 });
+    drawM(MESH.box, wx, 0.02, wz, 0.5, 0.04, 0.42, '#d98a14', { spec: 0.35 });
     curAlpha = prevAlpha;
   }
 
@@ -3438,9 +3809,15 @@
     const trim = b.level >= 2 ? '#f5b82e' : '#2190eb';
     const topT = b.level >= 2 ? '#ffe07a' : '#63cbff';
 
+    // Modular FICSIT steel & amber foundation pad anchoring machine onto wild terrain
+    if (!ghost) {
+      g(MESH.cbox, 0, 0.025, 0, 0.96, 0.05, 0.96, '#3e4e60', { spec: 0.25 });
+      g(MESH.box, 0, 0.052, 0.46, 0.72, 0.015, 0.045, '#f59e0b', { spec: 0.4 });
+      g(MESH.box, 0, 0.052, -0.46, 0.72, 0.015, 0.045, '#f59e0b', { spec: 0.4 });
+    }
     // Subtle overclock cyan base aura ring
     if (!ghost && b.shards > 0) {
-      g(MESH.torusThin, 0, 0.04, 0, 0.96, 0.5, 0.96, '#47e0ff', { emissive: '#35d8ff', emStr: 0.85 + Math.sin(state.time * 6) * 0.2, unlit: true });
+      g(MESH.torusThin, 0, 0.06, 0, 0.98, 0.5, 0.98, '#47e0ff', { emissive: '#35d8ff', emStr: 0.85 + Math.sin(state.time * 6) * 0.2, unlit: true });
     }
     // Output port chute (local +Z faces b.dir)
     if (def.output || def.recipes || b.type === 'storage') {
@@ -3629,36 +4006,39 @@
   // 3D WORLD, DEPOSITS, PROPS, TRUCKS, WORKERS, SLUGS, CRATES
   // =========================================================================
   function drawEnvironment3D() {
-    // Expansive snowy valley plain extending into fog
-    drawM(MESH.plane, 13, -0.34, 10, 180, 1, 180, '#c8dced', { texMode: 6.0, spec: 0.06 });
-    // Distant low-poly snowy alpine ridges framing the valley 360°!
-    const peaks = [
-      [-34, -26, 16, 9.5], [-10, -32, 20, 11.5], [14, -34, 18, 10.2], [36, -30, 22, 12.2], [54, -20, 16, 9.5],
-      [58, 2, 18, 9.2], [58, 22, 20, 10.8], [50, 44, 18, 9.0],
-      [30, 52, 20, 10.5], [10, 54, 18, 9.2], [-14, 52, 18, 10.0], [-34, 42, 18, 8.8],
-      [-40, 18, 18, 9.8], [-40, -4, 20, 10.8],
-    ];
-    for (const [px, pz, pw, ph] of peaks) {
-      drawM(MESH.cone, px, ph * 0.42 - 0.34, pz, pw, ph, pw, '#b6cde3', { spec: 0.08 });
-      drawM(MESH.cone, px, ph * 0.72 - 0.34, pz, pw * 0.45, ph * 0.45, pw * 0.45, '#f2f8ff', { spec: 0.14 });
-    }
+    // Expansive alpine valley floor (snow drifts, moss & scree)
+    drawM(MESH.plane, 13, -0.34, 10, 190, 1, 190, '#c2d6e8', { texMode: 6.0, spec: 0.06 });
 
-    // Asphalt front road (row 19.85..22.2) + side road (col -2.9..-0.35)
-    drawM(MESH.box, 13, -0.22, 21.02, 58, 0.24, 2.38, '#556b85', { texMode: 3.0, spec: 0.14 });
-    drawM(MESH.box, -1.62, -0.22, 5.5, 2.56, 0.24, 32, '#5d7491', { texMode: 4.0, spec: 0.14 });
-    // Dual striped loading bays
-    drawM(MESH.plane, 6.9, -0.095, 20.54, 9.8, 1, 1.24, '#4b617a', { texMode: 5.0, spec: 0.15 });
-    drawM(MESH.plane, 18.2, -0.095, 20.54, 10.0, 1, 1.24, '#4b617a', { texMode: 5.0, spec: 0.15 });
+    // Batched natural wilderness scenery (massive draw-call reduction!)
+    drawBatch(NATURE.river, '#68b8e0', { spec: 0.88, shine: 88 });
+    drawBatch(NATURE.mtnRock, '#758394', { spec: 0.08 });
+    drawBatch(NATURE.mtnSnow, '#e6f0f8', { spec: 0.14 });
+    drawBatch(NATURE.rocks, '#6d7782', { spec: 0.14, castShadow: true });
+    drawBatch(NATURE.logs, '#734a2b', { spec: 0.1 });
+    drawBatch(NATURE.trunks, '#6b4226', { spec: 0.08, castShadow: true });
+    drawBatch(NATURE.pineDark, '#1f5446', { spec: 0.12, castShadow: true });
+    drawBatch(NATURE.pineMid, '#2d6e58', { spec: 0.12, castShadow: true });
+    drawBatch(NATURE.pineSnow, '#e6f1fa', { spec: 0.16 });
+    drawBatch(NATURE.bioStem, '#2a4a5e', { spec: 0.25 });
+    drawBatch(NATURE.bioCap, '#38e8d8', { emissive: '#1cb8c4', emStr: 0.65, spec: 0.75 });
 
-    // Raised Terracotta Factory Concrete Pad (26×20)
-    drawM(MESH.box, GRID_W / 2, -0.18, GRID_H / 2, GRID_W + 0.22, 0.32, GRID_H + 0.22, '#9eb6cf', { spec: 0.18 });
-    const strong = state.tool !== 'select' ? 1.0 : 0.0;
-    gl.uniform1f(GL_LOC.uStrongGrid, strong);
-    drawM(MESH.plane, GRID_W / 2, 0.0, GRID_H / 2, GRID_W, 1, GRID_H, '#c4967e', { texMode: 2.0, spec: 0.08 });
+    // Compacted Wilderness Dirt & Frost-Gravel Expedition Haul Trail
+    drawM(MESH.box, 13, -0.22, 21.02, 74, 0.24, 2.48, '#665b4e', { texMode: 3.0, spec: 0.08 });
+    // Rugged FICSIT Outpost Steel Dock Gratings (hazard trim)
+    drawM(MESH.plane, 6.9, -0.095, 20.52, 9.8, 1, 1.24, '#384654', { texMode: 5.0, spec: 0.25 });
+    drawM(MESH.plane, 18.2, -0.095, 20.52, 10.0, 1, 1.24, '#384654', { texMode: 5.0, spec: 0.25 });
 
-    // Green Cash Collection Pad (beveled 3D)
-    drawM(MESH.cbox, CASH_PAD.col + 0.5, 0.03, CASH_PAD.row + 0.5, 0.94, 0.06, 0.94, '#29ba43', { spec: 0.35 });
-    drawM(MESH.cbox, CASH_PAD.col + 0.5, 0.06, CASH_PAD.row + 0.5, 0.72, 0.03, 0.72, '#3ce059', { emissive: '#1e9933', emStr: 0.25 });
+    // Natural Raised Alpine Clearing Plateau (rock cliff rim + mossy tundra surface)
+    drawM(MESH.box, GRID_W / 2, -0.20, GRID_H / 2, GRID_W + 0.55, 0.36, GRID_H + 0.55, '#6d7278', { spec: 0.1 });
+    drawM(MESH.plane, GRID_W / 2, 0.0, GRID_H / 2, GRID_W + 0.1, 1, GRID_H + 0.1, '#587059', { texMode: 2.0, spec: 0.06 });
+
+    // Pioneer Field HUB Terminal Pad (replaces bare green box)
+    const hubX = CASH_PAD.col + 0.5, hubZ = CASH_PAD.row + 0.5;
+    drawM(MESH.cbox, hubX, 0.035, hubZ, 0.96, 0.07, 0.96, '#394859', { spec: 0.3 });
+    drawM(MESH.cbox, hubX, 0.075, hubZ, 0.72, 0.035, 0.72, '#22b846', { emissive: '#168a32', emStr: 0.32 });
+    // Compact comms mast on corner of HUB pad with blinking cyan beacon
+    drawM(MESH.cylLow, hubX - 0.34, 0.38, hubZ + 0.34, 0.06, 0.68, 0.06, '#506173', { spec: 0.4 });
+    drawM(MESH.sphere, hubX - 0.34, 0.75, hubZ + 0.34, 0.12, 0.12, 0.12, '#38d6ff', { emissive: '#22c2ff', emStr: 0.7 + Math.sin(state.time * 5) * 0.3, unlit: true });
 
     // Deposits (3D timber logs, iron/copper/quartz clusters, geothermal vents!)
     for (const d of DEPOSITS) {
@@ -3689,37 +4069,15 @@
         const p = 0.65 + Math.sin(state.time * 4) * 0.3;
         drawM(MESH.torus, cx, 0.07, cz, 0.78, 0.8, 0.78, '#4e6175', { spec: 0.22 });
         drawM(MESH.cyl, cx, 0.06, cz, 0.52, 0.08, 0.52, '#ff8b2b', { emissive: '#ff6e14', emStr: p * 1.1, unlit: true });
-        if (!occ && Math.random() < 0.08) spawnSmoke(cx, cz, 10, '#f2f9ff', 8);
       }
     }
 
-    // Wooden Palisade Fence Logs (3D cylinders)
-    for (const f of state.fences) {
-      drawM(MESH.cylLow, f.col, 0.22, f.row, 0.17, 0.44, 0.17, '#e39638', { spec: 0.22 });
-      drawM(MESH.cylLow, f.col, 0.445, f.row, 0.145, 0.02, 0.145, '#f7cb8d', {});
-    }
-    // Warm Arctic Streetlamps
+    // Compact FICSIT Outpost Beacon Tripods marking loading bays (replaces city streetlamps)
     for (const lm of state.lamps) {
-      drawM(MESH.cylLow, lm.col, 0.46, lm.row, 0.12, 1.05, 0.12, '#3d5169', { spec: 0.45 });
-      drawM(MESH.box, lm.col, 0.96, lm.row - 0.16, 0.08, 0.07, 0.36, '#3d5169', { spec: 0.4 });
-      drawM(MESH.sphere, lm.col, 0.92, lm.row - 0.32, 0.28, 0.24, 0.28, '#fff2a3', { emissive: '#ffbe3d', emStr: 1.0, unlit: true });
-      drawM(MESH.cone, lm.col, 1.06, lm.row - 0.32, 0.36, 0.16, 0.36, '#33455c', { spec: 0.4 });
-    }
-    // Snowy 3D Pine Trees & Glacial Ice Crystals
-    for (const sp of state.snowProps) {
-      const s = sp.scale || 1;
-      if (sp.kind === 'pine') {
-        drawM(MESH.cylLow, sp.col, 0.16 * s, sp.row, 0.22 * s, 0.44 * s, 0.22 * s, '#85532f', { spec: 0.1 });
-        drawM(MESH.cone, sp.col, 0.62 * s, sp.row, 1.1 * s, 0.72 * s, 1.1 * s, '#2e6f73', { spec: 0.12 });
-        drawM(MESH.cone, sp.col, 0.74 * s, sp.row, 0.85 * s, 0.46 * s, 0.85 * s, '#f0f7ff', { spec: 0.15 });
-        drawM(MESH.cone, sp.col, 1.05 * s, sp.row, 0.86 * s, 0.64 * s, 0.86 * s, '#3a8487', { spec: 0.12 });
-        drawM(MESH.cone, sp.col, 1.16 * s, sp.row, 0.64 * s, 0.42 * s, 0.64 * s, '#f5faff', { spec: 0.15 });
-        drawM(MESH.cone, sp.col, 1.44 * s, sp.row, 0.58 * s, 0.56 * s, 0.58 * s, '#489a9c', { spec: 0.12 });
-        drawM(MESH.cone, sp.col, 1.54 * s, sp.row, 0.42 * s, 0.34 * s, 0.42 * s, '#ffffff', { spec: 0.18 });
-      } else {
-        drawM(MESH.octa, sp.col - 0.14 * s, 0.24 * s, sp.row, 0.28 * s, 0.55 * s, 0.26 * s, '#9dd8ff', { rz: 0.24, spec: 0.78, shine: 64 });
-        drawM(MESH.octa, sp.col + 0.14 * s, 0.34 * s, sp.row + 0.06 * s, 0.34 * s, 0.76 * s, 0.32 * s, '#d8f3ff', { rx: -0.14, rz: -0.18, spec: 0.88, shine: 80 });
-      }
+      drawM(MESH.cylLow, lm.col, 0.24, lm.row, 0.14, 0.48, 0.14, '#364454', { spec: 0.4 });
+      drawM(MESH.box, lm.col, 0.05, lm.row, 0.34, 0.1, 0.34, '#f59e0b', { spec: 0.35 });
+      const glow = 0.65 + Math.sin(state.time * 4.5 + lm.col) * 0.35;
+      drawM(MESH.sphere, lm.col, 0.54, lm.row, 0.18, 0.18, 0.18, '#ffd266', { emissive: '#ff9d1c', emStr: glow, unlit: true });
     }
   }
 
@@ -3743,9 +4101,12 @@
         0.88, 0
       );
     }
-    // White truck cab (local +Z front)
-    g(MESH.cbox, 0, 0.43, 0.6, 0.76, 0.6, 0.64, '#f2f7fc', { spec: 0.6, shine: 48 });
-    g(MESH.cbox, 0, 0.74, 0.56, 0.66, 0.1, 0.52, '#ffffff', { spec: 0.65 });
+    // White expedition rover cab with FICSIT roll-bar & front bull-bar bumper
+    g(MESH.cbox, 0, 0.43, 0.6, 0.76, 0.6, 0.64, '#edf4fa', { spec: 0.6, shine: 48 });
+    g(MESH.cbox, 0, 0.74, 0.56, 0.66, 0.1, 0.52, '#f59e0b', { spec: 0.55 });
+    g(MESH.box, 0, 0.24, 0.96, 0.74, 0.16, 0.08, '#2b3645', { spec: 0.35 });
+    g(MESH.sphere, -0.22, 0.84, 0.45, 0.09, 0.09, 0.09, '#ffbe33', { emissive: '#ff9d00', emStr: 0.9, unlit: true });
+    g(MESH.sphere,  0.22, 0.84, 0.45, 0.09, 0.09, 0.09, '#ffbe33', { emissive: '#ff9d00', emStr: 0.9, unlit: true });
     // Blue-tinted front windshield + side windows
     g(MESH.box, 0, 0.5, 0.925, 0.62, 0.26, 0.03, '#2d455e', { spec: 0.85, shine: 72 });
     g(MESH.box, 0.385, 0.5, 0.62, 0.03, 0.24, 0.34, '#354f6b', { spec: 0.8, shine: 64 });
@@ -3949,9 +4310,11 @@
       if (p.kind === 'smoke') drawM(MESH.sphere, p.x, p.y, p.z, p.size, p.size * 0.9, p.size, p.color, { alpha: a * 0.62, unlit: true });
       else drawM(MESH.box, p.x, p.y, p.z, p.size, p.size, p.size, p.color, { alpha: a, unlit: true });
     }
-    // 3D falling arctic snowflakes
-    for (const sf of state.snowFlakes) {
-      drawM(MESH.sphere, sf.x, sf.y, sf.z, sf.r, sf.r, sf.r, '#ffffff', { alpha: 0.65, unlit: true });
+    // 3D falling arctic snowflakes (halved in Eco mode)
+    const sfStep = state.quality === 'eco' ? 2 : 1;
+    for (let i = 0; i < state.snowFlakes.length; i += sfStep) {
+      const sf = state.snowFlakes[i];
+      drawM(MESH.sphere, sf.x, sf.y, sf.z, sf.r, sf.r, sf.r, '#ffffff', { alpha: 0.62, unlit: true });
     }
 
     gl.depthMask(true);
@@ -4100,9 +4463,11 @@
     if (!gl) return;
     updateCameraMatrices();
 
-    // Pass 1: Real-time Directional Shadow Map (WebGL2)
-    if (shadowSupported && shadowFBO && shadowProg) {
+    const useShadows = state.quality === 'hd' && shadowSupported && shadowFBO && shadowProg;
+    // Pass 1: Real-time Directional Shadow Map (WebGL2 HD mode)
+    if (useShadows) {
       inShadowPass = true;
+      lastBoundMesh = null;
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
       gl.viewport(0, 0, SHADOW_RES, SHADOW_RES);
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -4118,13 +4483,15 @@
 
     // Pass 2: Main 3D Scene
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0.84, 0.90, 0.96, 1.0);
+    gl.clearColor(0.76, 0.85, 0.92, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     // Sky gradient dome behind everything
+    lastBoundMesh = null;
     gl.depthMask(false);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(skyProg);
+    if (GL_LOC.skyTime) gl.uniform1f(GL_LOC.skyTime, state.time);
     gl.bindBuffer(gl.ARRAY_BUFFER, MESH.skyQuad);
     gl.vertexAttribPointer(GL_LOC.skyPos, 2, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(GL_LOC.skyPos);
@@ -4133,17 +4500,18 @@
     gl.depthMask(true);
 
     // Main shaded 3D world
+    lastBoundMesh = null;
     gl.useProgram(mainProg);
     gl.uniformMatrix4fv(GL_LOC.uVP, false, mVP);
     gl.uniformMatrix4fv(GL_LOC.uLightVP, false, mLightVP);
     gl.uniform3f(GL_LOC.uLightDir, LIGHT_DIR[0], LIGHT_DIR[1], LIGHT_DIR[2]);
     gl.uniform3f(GL_LOC.uCamPos, camEye.x, camEye.y, camEye.z);
-    gl.uniform3f(GL_LOC.uFogColor, 0.79, 0.87, 0.95);
-    gl.uniform1f(GL_LOC.uFogStart, 34.0);
-    gl.uniform1f(GL_LOC.uFogEnd, 78.0);
+    gl.uniform3f(GL_LOC.uFogColor, 0.81, 0.87, 0.92);
+    gl.uniform1f(GL_LOC.uFogStart, 36.0);
+    gl.uniform1f(GL_LOC.uFogEnd, 82.0);
     gl.uniform1f(GL_LOC.uTime, state.time);
     gl.uniform1f(GL_LOC.uStrongGrid, state.tool !== 'select' ? 1.0 : 0.0);
-    if (shadowSupported && shadowTex) {
+    if (useShadows && shadowTex) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, shadowTex);
       gl.uniform1i(GL_LOC.uShadowMap, 0);
@@ -4161,7 +4529,9 @@
     if (!state.minimapVisible) return;
     const mw = mmCanvas.width, mh = mmCanvas.height;
     const cw = mw / GRID_W, ch = mh / GRID_H;
-    mmCtx.fillStyle = '#d5af9b'; mmCtx.fillRect(0, 0, mw, mh);
+    mmCtx.fillStyle = '#4f6b53'; mmCtx.fillRect(0, 0, mw, mh);
+    // Expedition haul trail strip
+    mmCtx.fillStyle = '#665b4e'; mmCtx.fillRect(0, mh - 5, mw, 5);
     for (const s of SECTORS) {
       if (!state.unlockedSectors[s.id]) {
         mmCtx.fillStyle = 'rgba(165, 212, 245, 0.85)';
@@ -4232,6 +4602,8 @@
       btn.title = title;
       btn.dataset.id = id;
       btn.innerHTML = `${key ? `<span class="dock-key">${key}</span>` : ''}<div class="dock-icon">${getIconSVG(id)}</div><div class="dock-name">${name}</div><div class="dock-cost">${costLabel}</div>`;
+      btn.addEventListener('mouseenter', () => { state.hoverDockId = id; updateBlueprintBar(); });
+      btn.addEventListener('mouseleave', () => { if (state.hoverDockId === id) { state.hoverDockId = null; updateBlueprintBar(); } });
       btn.addEventListener('click', () => {
         SFX.unlock();
         if (locked) { SFX.err(); addToast(title); return; }
@@ -4264,6 +4636,7 @@
     canvas.className = tool === 'delete' ? 'mode-delete' : (tool === 'select' ? (state.orbitMode ? 'mode-orbit' : '') : 'mode-build');
     if (tool !== 'select') { state.selectedTile = null; updateInspector(); }
     updateRotateBar();
+    updateBlueprintBar();
     document.querySelectorAll('#buildDock .dock-item').forEach(b => b.classList.toggle('active', b.dataset.id === tool));
   }
 
@@ -4279,6 +4652,35 @@
     document.getElementById('contractRewardText').textContent = `+$${c.rewardCash}${c.rewardShards ? ` · 💎${c.rewardShards}` : ''}${c.triggersSurge ? ' · ⚡2×' : ''}`;
     document.getElementById('contractCountText').textContent = `${c.progress}/${c.qty}`;
     document.getElementById('contractClaimBtn').style.display = c.ready ? '' : 'none';
+  }
+
+  function setHTMLIfChanged(el, html) {
+    if (el && el._lastHTML !== html) { el._lastHTML = html; el.innerHTML = html; }
+  }
+
+  function updateBlueprintBar() {
+    const bar = document.getElementById('blueprintBar');
+    if (!bar) return;
+    const id = state.hoverDockId || (BUILDINGS[state.tool] ? state.tool : null);
+    const def = id ? BUILDINGS[id] : null;
+    if (!def) { bar.classList.remove('show'); return; }
+    bar.classList.add('show');
+    document.getElementById('bpName').textContent = def.name;
+    document.getElementById('bpDesc').textContent = def.desc;
+    const rateEl = document.getElementById('bpRate');
+    if (def.cycle) { rateEl.style.display = ''; rateEl.textContent = `${Math.round(60 / def.cycle)}/min`; }
+    else if (def.isBelt) { rateEl.style.display = ''; rateEl.textContent = `${(def.speed * 1.4).toFixed(1)}/s`; }
+    else { rateEl.style.display = 'none'; }
+    const pwEl = document.getElementById('bpPower');
+    if (def.power) { pwEl.style.display = ''; pwEl.className = 'bp-tag mw'; pwEl.textContent = `-${def.power} MW`; }
+    else if (def.powerGen) { pwEl.style.display = ''; pwEl.className = 'bp-tag gen'; pwEl.textContent = `+${def.powerGen[0]} MW`; }
+    else { pwEl.style.display = 'none'; }
+    const trEl = document.getElementById('bpTerrain');
+    if (def.needsDeposit === 'timber') { trEl.style.display = ''; trEl.textContent = 'Timber'; }
+    else if (def.needsDeposit === 'vein') { trEl.style.display = ''; trEl.textContent = 'Ore Vein'; }
+    else if (def.needsDeposit === 'geothermal') { trEl.style.display = ''; trEl.textContent = 'Thermal Vent'; }
+    else if (def.dockOnly) { trEl.style.display = ''; trEl.textContent = 'Dock Edge'; }
+    else { trEl.style.display = 'none'; }
   }
 
   function updateHUD() {
@@ -4321,40 +4723,75 @@
       if (b) {
         const def = BUILDINGS[b.type];
         document.getElementById('inspProgressFill').style.width = `${Math.min(100, (def.fuelItem ? b.burnProgress : b.progress) * 100)}%`;
+        // Live Satisfactory-style status & throughput pill
+        const stEl = document.getElementById('inspStatusBadge');
+        let stCls = 'ok', stTxt = '● Active';
+        if (def.isBelt) {
+          stTxt = `● ${def.speed.toFixed(1)}× speed · ${b.beltItems.length} item${b.beltItems.length === 1 ? '' : 's'}`;
+        } else if (def.output || def.recipes) {
+          const rec = pickMachineRecipe(b, def);
+          const purity = (b.type === 'drill' || b.type === 'logger') && getTile(b.col, b.row)?.pure ? 2 : 1;
+          const rate = Math.round((60 / rec.cycle) * speedMult(b) * purity * state.powerEff);
+          if (b.statusLed === 'block') { stCls = 'block'; stTxt = `■ Output Full`; }
+          else if (b.statusMissing) { stCls = 'warn'; stTxt = `▲ Waiting: ${ITEMS[b.statusMissing]?.name || b.statusMissing}`; }
+          else if (state.powerEff < 0.99) { stCls = 'warn'; stTxt = `⚡ Brownout ${Math.round(state.powerEff * 100)}% · ${rate}/m`; }
+          else { stTxt = `● Running · ${rate}/min`; }
+        } else if (b.type === 'coalgen') {
+          stCls = b.fuel > 0 ? 'ok' : 'warn';
+          stTxt = b.fuel > 0 ? `● Generating +${def.powerGen[b.level - 1]} MW` : '▲ Out of Coal Fuel';
+        } else if (b.type === 'geothermal') {
+          stTxt = `● Geothermal +${def.powerGen[b.level - 1]} MW`;
+        } else if (b.type === 'hopper') {
+          stTxt = `● Dock Tray ${b.hopperPile.length}/20`;
+        } else if (b.type === 'storage') {
+          stTxt = `● FIFO Vault ${b.storeItems.length}/48`;
+        }
+        stEl.className = 'insp-status ' + stCls;
+        stEl.textContent = stTxt;
+
         const chips = [];
         if (b.inputs) for (const [k, v] of Object.entries(b.inputs)) if (v > 0 || def.inputs?.[k]) chips.push(`<span class="stock-chip"><span class="swatch" style="background:${ITEMS[k].color}"></span>${ITEMS[k].name}: ${v}</span>`);
+        if (def.isBelt && b.beltItems.length > 0) {
+          const counts = {};
+          for (const it of b.beltItems) counts[it.type] = (counts[it.type] || 0) + 1;
+          for (const [k, v] of Object.entries(counts)) chips.push(`<span class="stock-chip"><span class="swatch" style="background:${ITEMS[k].color}"></span>${ITEMS[k].name}: ${v}</span>`);
+        }
         if (b.type === 'hopper') chips.push(`<span class="stock-chip">Tray: ${b.hopperPile.length}/20</span>`);
         if (b.type === 'storage') chips.push(`<span class="stock-chip">Vault: ${b.storeItems.length}/48</span>`);
         if (b.type === 'coalgen') chips.push(`<span class="stock-chip">Coal Fuel: ${b.fuel}/12</span>`);
         if (b.type === 'splitter' || b.type === 'merger') chips.push(`<span class="stock-chip">Buf: ${b.splitBuf.length}</span>`);
         if (b.outPile?.length > 0) chips.push(`<span class="stock-chip">Out: ${b.outPile.length}</span>`);
-        document.getElementById('inspStocks').innerHTML = chips.join('');
+        setHTMLIfChanged(document.getElementById('inspStocks'), chips.join(''));
         const upg = document.getElementById('inspUpgradeBtn');
         if (def.upgradeCosts && b.level < 3) upg.disabled = state.cash < def.upgradeCosts[b.level - 1];
         if (def.power) {
           document.getElementById('inspOcBtn').disabled = state.shards < 1 || b.shards >= 3;
           document.getElementById('inspOcBtn').textContent = b.shards >= 3 ? 'MAX' : '+1 Shard';
           document.getElementById('ocMultText').textContent = `${100 + b.shards * 50}%`;
-          document.getElementById('ocPips').innerHTML = [0, 1, 2].map(i => `<span class="oc-pip ${i < b.shards ? 'on' : ''}"></span>`).join('');
+          setHTMLIfChanged(document.getElementById('ocPips'), [0, 1, 2].map(i => `<span class="oc-pip ${i < b.shards ? 'on' : ''}"></span>`).join(''));
         }
-        // Contextual manual item transfer buttons with Lead Worker
+        // Contextual manual item transfer & flush buttons
         const lead = state.workers[0];
         const canTakeCount = b.outPile?.length > 0 ? b.outPile.length
-          : (b.type === 'storage' ? b.storeItems.length : (b.type === 'hopper' ? b.hopperPile.length : 0));
+          : (b.type === 'storage' ? b.storeItems.length : (b.type === 'hopper' ? b.hopperPile.length : (def.isBelt ? b.beltItems.length : 0)));
         const workerCanTake = lead && canTakeCount > 0 && (lead.carry.length === 0 || (lead.carry[0] !== 'cash' && lead.carry.length < 5));
         const workerCanFeed = lead && lead.carry.length > 0 && lead.carry[0] !== 'cash' && lead.carry.some(it =>
           (b.type === 'coalgen' && it === 'coal' && b.fuel < 12) ||
           (b.type === 'storage' && b.storeItems.length < 48) ||
           (b.type === 'hopper' && b.hopperPile.length < 20) ||
-          ((def.inputs || def.recipes) && machineAllowedInput(def, it) && (b.inputs[it] || 0) < 8)
+          ((def.inputs || def.recipes) && machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 8)
         );
+        const hasFlushable = (def.isBelt && b.beltItems.length > 0) || (b.outPile?.length > 0) ||
+          ((def.inputs || def.recipes) && Object.values(b.inputs || {}).some(v => v > 0));
         const takeBtn = document.getElementById('inspTakeBtn');
         const feedBtn = document.getElementById('inspFeedBtn');
+        const flushBtn = document.getElementById('inspFlushBtn');
         takeBtn.style.display = workerCanTake ? '' : 'none';
         feedBtn.style.display = workerCanFeed ? '' : 'none';
+        if (flushBtn) flushBtn.style.display = hasFlushable ? '' : 'none';
         if (workerCanTake) takeBtn.textContent = `Take (${Math.min(5 - lead.carry.length, canTakeCount)})`;
         if (workerCanFeed) feedBtn.textContent = `Feed Held (${lead.carry.length})`;
-        document.getElementById('inspItemRow').classList.toggle('show', !!(workerCanTake || workerCanFeed));
+        document.getElementById('inspItemRow').classList.toggle('show', !!(workerCanTake || workerCanFeed || hasFlushable));
       }
     }
 
@@ -4375,7 +4812,31 @@
     if (def.power) meta.push(`<span class="insp-tag mw">-${machinePowerDraw(b)} MW</span>`);
     if (def.powerGen) meta.push(`<span class="insp-tag mw">+${def.powerGen[b.level - 1]} MW</span>`);
     if (tile.pure) meta.push(`<span class="insp-tag oc">2× PURE NODE</span>`);
-    document.getElementById('inspMeta').innerHTML = meta.join('');
+    setHTMLIfChanged(document.getElementById('inspMeta'), meta.join(''));
+    const recRow = document.getElementById('inspRecipeRow');
+    if (recRow) {
+      if (def.recipes && def.recipes.length > 1) {
+        recRow.classList.add('show');
+        recRow.innerHTML = '';
+        const makeChip = (idx, label) => {
+          const ch = document.createElement('button');
+          ch.className = 'recipe-chip ' + ((b.lockedRecipeIdx ?? -1) === idx ? 'active' : '');
+          ch.textContent = label;
+          ch.addEventListener('click', () => {
+            b.lockedRecipeIdx = idx;
+            SFX.belt();
+            updateInspector();
+            saveGame();
+          });
+          recRow.appendChild(ch);
+        };
+        makeChip(-1, 'Auto');
+        def.recipes.forEach((rec, idx) => makeChip(idx, ITEMS[rec.output]?.name || rec.output));
+      } else {
+        recRow.classList.remove('show');
+        recRow.innerHTML = '';
+      }
+    }
     document.getElementById('inspProgressWrap').style.display = (def.output || def.recipes || def.fuelItem) ? '' : 'none';
     document.getElementById('inspOcRow').style.display = def.power ? '' : 'none';
     const upg = document.getElementById('inspUpgradeBtn');
@@ -4396,6 +4857,7 @@
       <div class="stat-card"><span class="k">Sectors</span><span class="v">${state.unlockedSectors.filter(Boolean).length}/4</span></div>
       <div class="stat-card"><span class="k">Rank</span><span class="v" style="font-size:13px;color:#ffd87d;">${currentRank()}</span></div>
       <div class="stat-card"><span class="k">Slugs Found</span><span class="v">${state.slugs.filter(s => s.collected).length}/${state.slugs.length}</span></div>
+      <div class="stat-card"><span class="k">Render FPS</span><span class="v">${Math.round(state.fps)} · ${state.quality.toUpperCase()}</span></div>
     `;
     const rows = [];
     for (const [k, def] of Object.entries(ITEMS)) {
@@ -4522,7 +4984,7 @@
     if (e.button === 2 || e.button === 1 || e.altKey || (state.orbitMode && e.button === 0)) {
       state.isOrbiting = true;
       state.didDrag = false;
-      orbitStart = { x: e.clientX, y: e.clientY, yaw: state.targetYaw, pitch: state.targetPitch };
+      orbitStart = { x: e.clientX, y: e.clientY, yaw: state.targetYaw, pitch: state.targetPitch, button: e.button };
       canvas.classList.add('panning');
       return;
     }
@@ -4648,6 +5110,10 @@
     if (activePointers.size < 2) pinchDist = 0;
 
     if (!wasMulti && state.isOrbiting) {
+      if (!state.didDrag && orbitStart.button === 2) {
+        if (state.tool !== 'select') setTool('select');
+        else if (state.selectedTile) { state.selectedTile = null; updateInspector(); }
+      }
       if (activePointers.size === 0) resetPointerState();
       return;
     }
@@ -4741,6 +5207,12 @@
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); performUndo(); return; }
+    if (e.ctrlKey || e.metaKey) return;
+    if (document.getElementById('guideModal').classList.contains('open')) {
+      if (e.code === 'Escape' || e.code === 'KeyG') { document.getElementById('guideModal').classList.remove('open'); }
+      return;
+    }
     state.keys[e.code] = true;
     if (e.code === 'KeyR') {
       if (state.selectedTile) {
@@ -4842,6 +5314,7 @@
       if (b.outPile?.length > 0) item = b.outPile.shift();
       else if (b.type === 'storage' && b.storeItems.length > 0) item = b.storeItems.shift();
       else if (b.type === 'hopper' && b.hopperPile.length > 0) item = b.hopperPile.shift();
+      else if (BUILDINGS[b.type].isBelt && b.beltItems.length > 0) item = b.beltItems.shift().type;
       if (!item) break;
       lead.carry.push(item); moved++;
     }
@@ -4863,7 +5336,7 @@
       if (b.type === 'coalgen' && it === 'coal' && b.fuel < 12) { lead.carry.splice(i, 1); b.fuel++; fed++; }
       else if (b.type === 'storage' && b.storeItems.length < 48) { lead.carry.splice(i, 1); b.storeItems.push(it); fed++; }
       else if (b.type === 'hopper' && b.hopperPile.length < 20) { lead.carry.splice(i, 1); b.hopperPile.push(it); fed++; }
-      else if ((def.inputs || def.recipes) && machineAllowedInput(def, it) && (b.inputs[it] || 0) < 8) {
+      else if ((def.inputs || def.recipes) && machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 8) {
         lead.carry.splice(i, 1); b.inputs[it] = (b.inputs[it] || 0) + 1; fed++;
       }
     }
@@ -4882,7 +5355,50 @@
     const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
     if (b && BUILDINGS[b.type].rotatable) { b.dir = (b.dir + 1) & 3; SFX.belt(); updateInspector(); }
   });
+  document.getElementById('inspCopyBtn').addEventListener('click', () => {
+    const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
+    if (!b) return;
+    state.dockTab = BUILDINGS[b.type].tab;
+    document.querySelectorAll('.dock-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.dockTab));
+    buildDockUI(); setTool(b.type); state.buildDir = b.dir; state.dirLockedByUser = true;
+    SFX.belt();
+  });
+  document.getElementById('inspFlushBtn').addEventListener('click', () => {
+    const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
+    if (!b) return;
+    if (b.inputs) for (const k of Object.keys(b.inputs)) b.inputs[k] = 0;
+    if (b.beltItems) b.beltItems = [];
+    if (b.outPile) b.outPile = [];
+    SFX.del(); spawnBurst(b.col + 0.5, b.row + 0.5, 18, '#fca5a5', 10);
+    addToast(`Flushed ${BUILDINGS[b.type].name}`);
+    updateHUD(); saveGame();
+  });
   document.getElementById('inspDemoBtn').addEventListener('click', () => { if (state.selectedTile) demolishBuilding(state.selectedTile.col, state.selectedTile.row); });
+  document.getElementById('qualityBtn').addEventListener('click', () => {
+    state.quality = state.quality === 'hd' ? 'eco' : 'hd';
+    const btn = document.getElementById('qualityBtn');
+    btn.textContent = state.quality.toUpperCase();
+    btn.classList.toggle('eco', state.quality === 'eco');
+    resize();
+    addToast(state.quality === 'eco' ? 'Eco Mode: Fast FPS (no shadow pass)' : 'HD Mode: Soft PCF Shadows Enabled');
+  });
+  document.getElementById('powerPill').addEventListener('click', () => {
+    const starved = [];
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (b && b.type === 'coalgen' && b.fuel === 0) starved.push(b);
+    }
+    if (starved.length > 0) {
+      const target = starved[state.starvedCycleIdx % starved.length];
+      state.starvedCycleIdx++;
+      state.targetCamX = target.col + 0.5; state.targetCamZ = target.row + 0.5;
+      state.selectedTile = { col: target.col, row: target.row }; updateInspector();
+      SFX.err(); addToast(`Starved Coal Generator (${starved.length} need coal)`);
+    } else {
+      SFX.belt();
+      addToast(`Power Grid Healthy: ${state.powerUsed}/${state.powerCap} MW (${Math.round(state.powerEff * 100)}%)`);
+    }
+  });
   document.getElementById('hireBtn').addEventListener('click', () => {
     SFX.unlock();
     if (state.workers.length >= 5) return;
@@ -4945,8 +5461,10 @@
 
   let lastTs = performance.now(), hudTimer = 0;
   function frame(ts) {
-    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    const rawDt = Math.max(0.001, (ts - lastTs) / 1000);
+    const dt = Math.min(0.05, rawDt);
     lastTs = ts;
+    state.fps = state.fps * 0.92 + (1 / rawDt) * 0.08;
     simulate(dt);
     render();
     hudTimer += dt;

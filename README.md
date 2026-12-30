@@ -6,31 +6,33 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
 
 ## Features
 
-- **Full-3D WebGL Arctic World (`26×20`, 4 Unlockable Sectors)**
-  - Custom self-contained **WebGL 3D engine** with WebGL2 soft PCF directional shadows, glossy Blinn-Phong lighting, sky dome & horizon fog, procedural shader textures, beveled toy-3D geometry, and a crisp 2D screen-space label overlay.
-  - **Free 360° Camera Orbit & Tilt** (`Right-Drag` / `Middle-Drag` / `Alt+Drag` / **Orbit Mode button** / 2-finger twist & tilt), smooth zoom, camera-relative panning, rotating live compass needle, and true 3D frustum quad on the sector minimap.
-  - Every entity is **fully 3D**: curved extruded conveyor belts, articulated animated machines (rotating kiln drum, spinning logger sawblade, bobbing drill cone, dual refiner coils, stamping assembler press, levitating Cryo Forge core, spinning geothermal turbine), delivery trucks with 6 rotating wheels, walking parka workers carrying swaying 3D stacks, wooden palisade fences, hooded streetlamps, snowy pines, glacial crystals, alpine peaks, and translucent frost barriers.
+- **Full-3D WebGL Alpine Wilderness World (`26×20`, 4 Unlockable Sectors)**
+  - Custom self-contained **WebGL 3D engine** with WebGL2 soft PCF directional shadows, glossy Blinn-Phong lighting, sunlit sky dome with wispy clouds & horizon fog, procedural alpine tundra/gravel/steel textures, and a crisp 2D screen-space label overlay.
+  - **Static GPU Batching & `HD`/`Eco` Quality Toggle**: Craggy alpine mountains, winding frozen glacial meltwater river, 64 layered pine/spruce trees, granite boulders, fallen mossy logs, and bioluminescent cyan flora are baked into static GPU draw batches with VBO state caching and shadow-pass culling. Toggle **`HD` / `ECO`** in the top bar anytime (and view live FPS in the Analytics Codex).
+  - **Free 360° Camera Orbit & Tilt** (`Right-Drag` / `Middle-Drag` / `Alt+Drag` / **Orbit Mode button** / 2-finger twist & tilt), smooth zoom, camera-relative panning, rotating live compass needle, and true 3D frustum quad on the wilderness sector minimap.
+  - Every entity is **fully 3D**: modular FICSIT steel & amber foundation pads under buildings, curved extruded conveyor belts on twin amber-footed stanchions, Pioneer Field HUB terminal pad, articulated animated machines, Expedition Rovers on a compacted gravel haul trail with tire ruts & steel loading docks, compact outpost beacon tripods, walking parka workers carrying swaying 3D stacks, and translucent frost barriers.
   - Start in **Starter Yard** and shatter frost barriers to unlock **Iron Ridge** (`2×` Pure Iron veins), **Copper Basin** (Copper, Geothermal Vent & 2nd truck dock), and **Glacial Spire** (Pure Cryo Quartz & Thermal Vent).
 - **Deep Production Chains & Satisfactory Logistics**
   - **Timber Logger** → **Charcoal Kiln** → Coal Briquettes (also fuels **Coal Generators**)
   - **Ore Drill** (`2×` on Pure veins) → **Blast Smelter** (Steel Ingots / Copper Ingots) → **Wire Refiner** (Copper Coils / Cryo Lenses) → **Frost Assembler** (Frost Turbines) → **Cryo Forge** (Cryo Cores)
-  - **Welded Auto-Curving 3D Conveyors** (`Mk.1`, `Mk.2`, `Mk.3` — drag over lower belts to upgrade in place), **Splitters**, **Mergers**, **48-item FIFO Storage Buffers**, and dual-dock **Loading Hoppers** feeding orange cargo trucks.
-  - **Power Grid** (`50 MW` starter hub, **Coal Generators**, **Geothermal Plants**) with proportional brownout.
+  - **Multi-Recipe Pinning**: Pin multi-recipe machines (e.g., Blast Smelter, Wire Refiner) directly inside the Inspector (`Auto` or specific recipe), persisted across saves.
+  - **Welded Auto-Curving 3D Conveyors** (`Mk.1`, `Mk.2`, `Mk.3` — drag over lower belts to upgrade in place), **Splitters**, **Mergers**, **48-item FIFO Storage Buffers**, and dual-dock **Loading Hoppers** feeding Expedition Rovers.
+  - **Power Grid** (`50 MW` starter hub, **Coal Generators**, **Geothermal Plants**) with proportional brownout — click the **Power Pill** anytime to check grid health or jump straight to a starved Coal Generator.
   - **Cryo Slugs & Supply Drop Crates** granting **Cryo Shards** for 3-level machine overclocking (`150% / 200% / 250%`).
-- **Effortless Building & Placement UX (Desktop + Mobile)**
-  - Glowing 3D **valid-tile deposit beacon rings & bobbing cones** whenever placing a Logger, Drill, Geothermal Plant, or Hopper.
-  - **Smart Auto-Orientation** aligns machines and starting belts with adjacent inputs/outputs.
-  - **Floating Ghost Status Pills** (`✓ $60`, `⇄ Swap`, `↻ Tap to rotate belt`, or exact error reason).
-  - **Drag-to-Aim + Touch Offset + `Place ✓` Confirmation** on touch devices so your thumb doesn't hide the tile.
-  - **Free `Move` Tool** (move or swap any building for free) and **100% Refund `Undo`**.
+- **Effortless FICSIT-Inspired UI/UX (Desktop + Mobile)**
+  - **Obsidian Glass Blueprint Preview Bar** appears above the dock on hover/selection showing name, description, rate/min, MW badge, and deposit terrain tag.
+  - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Waiting`, `Output Full`, `Brownout`), recipe-pin chips, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
+  - Glowing 3D **valid-tile deposit beacon rings & bobbing cones**, **smart auto-orientation**, **floating ghost status pills**, and **drag-to-aim + touch offset + `Place ✓`** on mobile.
+  - **Free `Move` Tool** and **100% Consistent Undo** (undoes both builds and demolishes, restoring refunded cash/shards cleanly).
 - **Engagement & Auto-Save**
-  - Express Rush Orders with Streak (`🔥`) and 20s **Hyper-Overdrive (`2×`)** surge, Flow Momentum multiplier (`1.0×–1.5×`), Mastery Ranks, Live Analytics Codex, and `localStorage` auto-save (`frostforge_v2_save` compatible).
+  - Express Rush Orders with Streak (`🔥`) and 20s **Hyper-Overdrive (`2×`)** surge, Flow Momentum multiplier (`1.0×–1.5×`), Mastery Ranks, Live Analytics Codex (with FPS), and `localStorage` auto-save (`frostforge_v2_save` compatible).
 
 ## Controls
 
 | Input | Action |
 |---|---|
 | `Right-Drag` / `Middle-Drag` / `Alt+Drag` | Free 360° 3D camera orbit & tilt |
+| `Right-Click` (no drag) | Quick-cancel build mode or close Inspector |
 | `Orbit` button (top-right) / 2-finger twist | Mobile free 3D orbit & tilt |
 | `E` / `Shift+E` (or `,` / `.`) | Spin camera smoothly yaw CW / CCW |
 | `[` / `]` | Tilt camera pitch lower / higher |
@@ -38,14 +40,14 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
 | `Tap Belt` (belt tool) | Rotate an existing belt 90° |
 | `R` | Rotate machine / belt direction |
 | `F` / `Move` button | Relocate or swap any building for free |
-| `Z` / `Undo` button | Undo last build or move (100% refund) |
-| `Q` | Eyedropper copy tool under cursor |
+| `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, move, or demolish |
+| `Q` / `Copy` button | Eyedropper copy tool under cursor or Inspector |
 | `WASD` / Arrow keys | Move the lead arctic worker (camera-relative) |
 | `M` | Toggle interactive sector minimap |
 | `G` | Open Recipes Codex & Live Analytics |
 | `Home` | Fly camera back to hero angle |
 | `Esc` / `V` | Select / Pan mode |
-| `X` / `Delete` | Demolish (80% refund + shards) |
+| `X` / `Delete` | Demolish (80% refund + shards, undoable) |
 
 ## Running Locally
 
