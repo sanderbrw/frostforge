@@ -2762,6 +2762,7 @@
   // WebGL Init (WebGL2 preferred for crisp PCF shadow maps, clean WebGL1 fallback)
   let mainProg = null, skyProg = null, shadowProg = null;
   let shadowFBO = null, shadowTex = null, shadowSupported = false;
+  let noiseTex = null;
   const SHADOW_RES = 2048;
 
   const GL_LOC = {};
@@ -2849,6 +2850,7 @@
       uniform float uStrongGrid;
       uniform float uTime;
       uniform sampler2D uShadowMap;
+      uniform sampler2D uNoiseTex;
 
       float getShadow(vec3 N) {
         if (uUseShadow < 0.5) return 1.0;
@@ -2883,40 +2885,58 @@
           // Subtle rib wear lines
           base += sin(v * 37.7) * 0.012;
         } else if (uTexMode > 1.5 && uTexMode < 2.5) {
-          // 2: Satisfactory Alpine Tundra Clearing (moss, shale rock & snow pockets)
-          float p1 = sin(vWorldPos.x * 0.34 + cos(vWorldPos.z * 0.28) * 1.1);
-          float p2 = cos(vWorldPos.z * 0.41 - sin(vWorldPos.x * 0.31) * 0.9);
-          float p3 = sin((vWorldPos.x + vWorldPos.z) * 0.85) * 0.5 + 0.5;
-          float n = p1 * 0.4 + p2 * 0.38 + (p3 - 0.5) * 0.32;
-          vec3 moss = vec3(0.34, 0.48, 0.35);
-          vec3 meadow = vec3(0.42, 0.54, 0.37);
-          vec3 shale = vec3(0.49, 0.47, 0.43);
-          vec3 snow = vec3(0.78, 0.85, 0.91);
-          base = mix(moss, meadow, smoothstep(-0.4, 0.25, n));
-          base = mix(base, shale, smoothstep(0.18, 0.52, p3 * 0.7 - p1 * 0.35) * 0.58);
-          base = mix(base, snow, smoothstep(0.28, 0.72, p2 * 0.65 + p1 * 0.45) * 0.68);
-          // Subtle natural grain speckle
-          base += sin(vWorldPos.x * 3.7) * cos(vWorldPos.z * 4.1) * 0.018;
-          // Holographic FICSIT survey grid (whisper-faint in Select, crisp cyan in Build!)
-          float gx = abs(fract(vWorldPos.x + 0.5) - 0.5);
-          float gz = abs(fract(vWorldPos.z + 0.5) - 0.5);
-          float line = max(smoothstep(0.47, 0.494, gx), smoothstep(0.47, 0.494, gz));
-          vec3 gridCol = mix(vec3(0.25, 0.36, 0.30), vec3(0.36, 0.86, 1.0), uStrongGrid);
-          base = mix(base, gridCol, line * (0.06 + uStrongGrid * 0.44));
-          // Subtle amber/white dashed sector boundary seams (x=13, z=8)
-          float sx = smoothstep(0.065, 0.02, abs(vWorldPos.x - 13.0)) * step(0.46, fract(vWorldPos.z * 0.85));
-          float sz = smoothstep(0.065, 0.02, abs(vWorldPos.z - 8.0)) * step(0.46, fract(vWorldPos.x * 0.85));
-          base = mix(base, mix(vec3(0.96, 0.72, 0.28), vec3(1.0, 0.96, 0.86), 0.35), max(sx, sz) * (0.28 + uStrongGrid * 0.52));
+          // 2: Satisfactory Alpine Meadow Clearing (mipmapped seamless noise, lush cohesive turf, rim frost & integer-aligned grid)
+          vec2 wp = vWorldPos.xz;
+          float camDist = length(uCamPos - vWorldPos);
+          vec4 nA = texture2D(uNoiseTex, wp * 0.042);
+          vec4 nB = texture2D(uNoiseTex, wp * 0.19 + vec2(0.37, 0.61));
+
+          // Cohesive lush alpine meadow turf (deep pine emerald -> sunlit grass -> clover highlights + fine mipmapped grass grain)
+          vec3 deepPine  = vec3(0.20, 0.43, 0.26);
+          vec3 lushGrass = vec3(0.29, 0.53, 0.30);
+          vec3 sunClover = vec3(0.38, 0.57, 0.31);
+          vec3 mossSlate = vec3(0.33, 0.45, 0.39);
+          base = mix(deepPine, lushGrass, smoothstep(0.30, 0.70, nA.r));
+          base = mix(base, sunClover, smoothstep(0.48, 0.78, nA.g * 0.65 + nB.r * 0.35) * 0.52);
+          base = mix(base, mossSlate, smoothstep(0.62, 0.84, nA.a) * 0.30);
+          base += (nB.g - 0.5) * 0.065 + (nB.b - 0.5) * 0.055;
+
+          // Soft alpine frost & snow dusting hugging the outer cliff rim and northern frost ridge (no cow-print blobs!)
+          float edgeDist = min(min(wp.x, 26.0 - wp.x), min(wp.y, 20.0 - wp.y));
+          float rimFrost = smoothstep(1.35, 0.04, edgeDist) * (0.42 + nA.a * 0.75);
+          float northFrost = smoothstep(8.2, 0.4, wp.y) * smoothstep(0.58, 0.80, nA.a * 0.7 + nA.g * 0.3) * 0.78;
+          float snowMask = clamp(max(rimFrost - 0.24, northFrost), 0.0, 1.0);
+          base = mix(base, vec3(0.89, 0.94, 0.99) + (nB.g - 0.5) * 0.035, smoothstep(0.14, 0.60, snowMask));
+
+          // Exact integer-aligned 1x1 square grid framing [col, col+1] x [row, row+1]
+          float inBounds = step(0.02, wp.x) * step(wp.x, 25.98) * step(0.02, wp.y) * step(wp.y, 19.98);
+          float gx = abs(fract(wp.x) - 0.5);
+          float gz = abs(fract(wp.y) - 0.5);
+          float aa = clamp(camDist * 0.0011, 0.006, 0.026);
+          float lx = smoothstep(0.486 - aa, 0.495, gx);
+          float lz = smoothstep(0.486 - aa, 0.495, gz);
+          float gridLine = max(lx, lz) * inBounds;
+          float cornerTick = gridLine * smoothstep(0.30, 0.36, min(gx, gz));
+          float selectFade = 1.0 - smoothstep(26.0, 50.0, camDist);
+          base = mix(base, base * 0.82 + vec3(0.05, 0.08, 0.07), (gridLine * 0.20 + cornerTick * 0.28) * selectFade * (1.0 - uStrongGrid));
+          base = mix(base, vec3(0.34, 0.88, 1.0), (gridLine * 0.32 + cornerTick * 0.52) * uStrongGrid);
+
+          // Dashed amber/white sector boundary seams aligned 1-to-1 with integer tiles (x=13, z=8)
+          float sx = smoothstep(0.065, 0.02, abs(wp.x - 13.0)) * step(0.32, fract(wp.y));
+          float sz = smoothstep(0.065, 0.02, abs(wp.y - 8.0)) * step(0.32, fract(wp.x));
+          base = mix(base, mix(vec3(0.96, 0.72, 0.28), vec3(1.0, 0.96, 0.86), 0.35), max(sx, sz) * (0.34 + uStrongGrid * 0.52));
         } else if (uTexMode > 2.5 && uTexMode < 3.5) {
-          // 3: Compacted Wilderness Dirt & Frost-Gravel Expedition Trail with rover tire ruts
-          float grit = sin(vWorldPos.x * 4.3 + cos(vWorldPos.z * 5.1)) * cos(vWorldPos.z * 6.2) * 0.035;
-          vec3 dirt = vec3(0.41, 0.37, 0.32) + grit;
-          float rut1 = smoothstep(0.24, 0.05, abs(vWorldPos.z - 20.68));
-          float rut2 = smoothstep(0.24, 0.05, abs(vWorldPos.z - 21.38));
-          dirt = mix(dirt, vec3(0.27, 0.24, 0.21), max(rut1, rut2) * 0.65);
-          // Snowy blended trail shoulders
-          float edge = smoothstep(0.68, 1.18, abs(vWorldPos.z - 21.02) + sin(vWorldPos.x * 0.8) * 0.14);
-          base = mix(dirt, vec3(0.75, 0.83, 0.89), edge * 0.85);
+          // 3: Compacted Wilderness Dirt & Crushed-Stone Expedition Trail with rover tire ruts
+          vec2 wp = vWorldPos.xz;
+          vec4 nA = texture2D(uNoiseTex, wp * 0.06);
+          vec4 nB = texture2D(uNoiseTex, wp * 0.28 + vec2(0.19, 0.47));
+          vec3 dirt = vec3(0.44, 0.40, 0.35) + (nA.g - 0.5) * 0.08 + (nB.b - 0.5) * 0.08;
+          float rut1 = smoothstep(0.24, 0.05, abs(wp.y - 20.68));
+          float rut2 = smoothstep(0.24, 0.05, abs(wp.y - 21.38));
+          dirt = mix(dirt, vec3(0.27, 0.24, 0.21), max(rut1, rut2) * 0.66);
+          float edge = smoothstep(0.70, 1.18, abs(wp.y - 21.02) + (nA.g - 0.5) * 0.28);
+          vec3 shoulderCol = mix(vec3(0.29, 0.47, 0.31), vec3(0.85, 0.91, 0.96), smoothstep(0.45, 0.70, nA.a));
+          base = mix(dirt, shoulderCol, edge * 0.88);
         } else if (uTexMode > 4.5 && uTexMode < 5.5) {
           // 5: FICSIT Outpost Steel Dock Grating with amber/dark hazard trim
           float grate = step(0.5, fract(vWorldPos.x * 3.0)) * step(0.5, fract(vWorldPos.z * 3.0));
@@ -2926,16 +2946,16 @@
           vec3 haz = mix(vec3(0.14, 0.16, 0.20), vec3(0.95, 0.62, 0.10), chev);
           base = mix(base, haz, border * 0.9);
         } else if (uTexMode > 5.5 && uTexMode < 6.5) {
-          // 6: Outer Alpine Valley Floor (snow drifts, pine moss, rocky scree)
-          float w1 = sin(vWorldPos.x * 0.14 + sin(vWorldPos.z * 0.12) * 1.3);
-          float w2 = cos(vWorldPos.z * 0.16 - cos(vWorldPos.x * 0.13) * 1.1);
-          float wave = w1 * w2;
-          vec3 snow = vec3(0.76, 0.84, 0.91);
-          vec3 frostMoss = vec3(0.36, 0.49, 0.40);
-          vec3 scree = vec3(0.47, 0.50, 0.52);
-          base = mix(snow, frostMoss, smoothstep(0.15, 0.68, w1 * 0.6 + w2 * 0.5) * 0.52);
-          base = mix(base, scree, smoothstep(0.45, 0.85, -wave) * 0.28);
-          base += wave * 0.028;
+          // 6: Outer Alpine Valley Floor (snowfields, pine moss clearings & granite scree)
+          vec2 wp = vWorldPos.xz;
+          vec4 nA = texture2D(uNoiseTex, wp * 0.016);
+          vec4 nB = texture2D(uNoiseTex, wp * 0.065 + vec2(0.51, 0.23));
+          float grain = (nB.b - 0.5) * 0.04;
+          vec3 snow = vec3(0.87, 0.92, 0.97) + grain * 0.6;
+          vec3 frostMoss = vec3(0.26, 0.45, 0.31) + grain;
+          vec3 scree = vec3(0.48, 0.52, 0.57) + (nB.g - 0.5) * 0.09 + grain;
+          base = mix(snow, frostMoss, smoothstep(0.50, 0.70, nA.r * 0.78 + nB.r * 0.22));
+          base = mix(base, scree, smoothstep(0.60, 0.74, nA.a * 0.75 + (1.0 - nA.r) * 0.25) * 0.55);
         }
 
         vec3 col;
@@ -2997,7 +3017,7 @@
     mainProg = createProgram(mainVS, mainFS);
     skyProg = createProgram(skyVS, skyFS);
 
-    for (const u of ['uVP','uModel','uNormMat','uLightVP','uColor','uEmissive','uSpec','uShininess','uUnlit','uTexMode','uUVOffset','uLightDir','uCamPos','uFogColor','uFogStart','uFogEnd','uUseShadow','uStrongGrid','uTime','uShadowMap']) {
+    for (const u of ['uVP','uModel','uNormMat','uLightVP','uColor','uEmissive','uSpec','uShininess','uUnlit','uTexMode','uUVOffset','uLightDir','uCamPos','uFogColor','uFogStart','uFogEnd','uUseShadow','uStrongGrid','uTime','uShadowMap','uNoiseTex']) {
       GL_LOC[u] = gl.getUniformLocation(mainProg, u);
     }
     GL_LOC.aPos = gl.getAttribLocation(mainProg, 'aPos');
@@ -3005,6 +3025,45 @@
     GL_LOC.aUV = gl.getAttribLocation(mainProg, 'aUV');
     GL_LOC.skyPos = gl.getAttribLocation(skyProg, 'aPos');
     GL_LOC.skyTime = gl.getUniformLocation(skyProg, 'uTime');
+
+    // Bake 256x256 seamless periodic multi-octave noise texture (R: macro fBm, G: turf clumps, B: fine grain, A: drift fBm)
+    {
+      const N = 256, data = new Uint8Array(N * N * 4);
+      const h2 = (x, y, s) => {
+        let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      };
+      const pN = (u, v, P, s) => {
+        const x = u * P, y = v * P;
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const x0 = ix % P, x1 = (ix + 1) % P, y0 = iy % P, y1 = (iy + 1) % P;
+        const a = h2(x0, y0, s), b = h2(x1, y0, s), c = h2(x0, y1, s), d = h2(x1, y1, s);
+        return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+      };
+      for (let py = 0; py < N; py++) {
+        const v = py / N;
+        for (let px = 0; px < N; px++) {
+          const u = px / N, idx = (py * N + px) * 4;
+          data[idx]     = Math.round((0.56 * pN(u, v, 4, 11) + 0.29 * pN(u, v, 8, 23) + 0.15 * pN(u, v, 16, 37)) * 255);
+          data[idx + 1] = Math.round((0.55 * pN(u, v, 16, 53) + 0.30 * pN(u, v, 32, 71) + 0.15 * pN(u, v, 64, 89)) * 255);
+          data[idx + 2] = Math.round((0.60 * pN(u, v, 64, 103) + 0.40 * pN(u, v, 128, 131)) * 255);
+          data[idx + 3] = Math.round((0.56 * pN(u, v, 4, 157) + 0.29 * pN(u, v, 8, 179) + 0.15 * pN(u, v, 16, 197)) * 255);
+        }
+      }
+      noiseTex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, noiseTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.activeTexture(gl.TEXTURE0);
+    }
 
     // WebGL2 Shadow Map Setup
     if (isWebGL2) {
@@ -3787,9 +3846,9 @@
     drawM(bm.track, wx, 0, wz, 1, 1, 1, '#253040', {
       texMode: 1.0, uvY: b.beltOffset, emissive: chevCol, emStr: 0.25, spec: 0.18, shine: 12
     });
-    // Twin FICSIT industrial belt stanchions anchored to ground
-    drawM(MESH.box, wx, 0.045, wz, 0.42, 0.09, 0.36, '#354558', { spec: 0.22 });
-    drawM(MESH.box, wx, 0.02, wz, 0.5, 0.04, 0.42, '#d98a14', { spec: 0.35 });
+    // Twin FICSIT industrial belt stanchions anchored symmetrically under tile
+    drawM(MESH.cbox, wx, 0.03, wz, 0.36, 0.06, 0.36, '#354558', { spec: 0.22 });
+    drawM(MESH.cbox, wx, 0.013, wz, 0.40, 0.025, 0.40, '#d98a14', { spec: 0.35 });
     curAlpha = prevAlpha;
   }
 
@@ -4028,9 +4087,10 @@
     drawM(MESH.plane, 6.9, -0.095, 20.52, 9.8, 1, 1.24, '#384654', { texMode: 5.0, spec: 0.25 });
     drawM(MESH.plane, 18.2, -0.095, 20.52, 10.0, 1, 1.24, '#384654', { texMode: 5.0, spec: 0.25 });
 
-    // Natural Raised Alpine Clearing Plateau (rock cliff rim + mossy tundra surface)
-    drawM(MESH.box, GRID_W / 2, -0.20, GRID_H / 2, GRID_W + 0.55, 0.36, GRID_H + 0.55, '#6d7278', { spec: 0.1 });
-    drawM(MESH.plane, GRID_W / 2, 0.0, GRID_H / 2, GRID_W + 0.1, 1, GRID_H + 0.1, '#587059', { texMode: 2.0, spec: 0.06 });
+    // Two-tier chamfered slate rock terrace supporting exact [0, GRID_W] x [0, GRID_H] alpine meadow
+    drawM(MESH.cbox, GRID_W / 2, -0.275, GRID_H / 2, GRID_W + 0.72, 0.18, GRID_H + 0.72, '#3e4752', { spec: 0.08 });
+    drawM(MESH.cbox, GRID_W / 2, -0.18, GRID_H / 2, GRID_W + 0.28, 0.355, GRID_H + 0.28, '#4e5966', { spec: 0.12 });
+    drawM(MESH.plane, GRID_W / 2, 0.0, GRID_H / 2, GRID_W, 1, GRID_H, '#4b7349', { texMode: 2.0, spec: 0.05 });
 
     // Pioneer Field HUB Terminal Pad (replaces bare green box)
     const hubX = CASH_PAD.col + 0.5, hubZ = CASH_PAD.row + 0.5;
@@ -4048,7 +4108,8 @@
         drawM(MESH.torusThin, cx, 0.025, cz, 0.96, 0.5, 0.96, '#ffd85c', { emissive: '#ffbf2b', emStr: 0.7, unlit: true });
       }
       if (d.kind === 'timber') {
-        drawM(MESH.box, cx, 0.015, cz, 0.88, 0.03, 0.88, '#8a5d34', { spec: 0.1 });
+        drawM(MESH.cyl, cx, 0.016, cz, 0.84, 0.032, 0.84, '#5e4229', { spec: 0.08 });
+        drawM(MESH.cyl, cx, 0.021, cz, 0.64, 0.042, 0.64, '#3a5934', { spec: 0.08 });
         if (!occ) {
           drawM(MESH.cylLow, cx - 0.18, 0.15, cz - 0.12, 0.24, 0.28, 0.24, '#d97a26', { spec: 0.2 });
           drawM(MESH.cylLow, cx - 0.18, 0.295, cz - 0.12, 0.2, 0.02, 0.2, '#f5c489', {});
@@ -4059,7 +4120,8 @@
         }
       } else if (d.kind === 'iron' || d.kind === 'copper' || d.kind === 'quartz') {
         const cm = d.kind === 'iron' ? ['#4a79a6', '#8ec7f5', '#c8e9ff'] : d.kind === 'copper' ? ['#a6562b', '#e88b52', '#ffcca8'] : ['#6b3cb0', '#a970f5', '#e4c9ff'];
-        drawM(MESH.box, cx, 0.015, cz, 0.88, 0.03, 0.88, cm[0], { spec: 0.15 });
+        drawM(MESH.cyl, cx, 0.018, cz, 0.84, 0.036, 0.84, '#3d4856', { spec: 0.12 });
+        drawM(MESH.octa, cx, 0.03, cz, 0.54, 0.12, 0.48, cm[0], { ry: (d.col * 1.3 + d.row * 0.7), spec: 0.25 });
         if (!occ) {
           drawM(MESH.octa, cx - 0.14, 0.19, cz + 0.06, 0.34, 0.38, 0.34, cm[1], { rz: 0.22, ry: 0.5, spec: 0.65, shine: 52 });
           drawM(MESH.octa, cx + 0.16, 0.26, cz - 0.08, 0.38, 0.52, 0.36, cm[2], { rx: -0.18, rz: -0.18, ry: 1.1, spec: 0.78, shine: 68 });
@@ -4511,6 +4573,9 @@
     gl.uniform1f(GL_LOC.uFogEnd, 82.0);
     gl.uniform1f(GL_LOC.uTime, state.time);
     gl.uniform1f(GL_LOC.uStrongGrid, state.tool !== 'select' ? 1.0 : 0.0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, noiseTex);
+    gl.uniform1i(GL_LOC.uNoiseTex, 1);
     if (useShadows && shadowTex) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, shadowTex);
