@@ -1302,6 +1302,9 @@
       if (def.isBelt && curDef.isBelt && def.beltRank > curDef.beltRank) {
         return { ok: true, replaceBelt: true };
       }
+      if (!def.isBelt && curDef.isBelt) {
+        return { ok: true, overBelt: true };
+      }
       return { ok: false, reason: 'Occupied' };
     }
     return { ok: true };
@@ -1602,6 +1605,7 @@
 
     const rotateInPlace = (destCol === srcCol && destRow === srcRow && effDir !== srcDir);
     let swapOther = null;
+    let replacedDestBelt = null;
     if (!rotateInPlace) {
       const occ = canOccupyTile(b.type, destCol, destRow);
       if (!occ.ok) return occ;
@@ -1609,6 +1613,11 @@
       let occupant = destTile.building;
       // Moving onto one of our own attached belts is a clean move, NOT a swap!
       if (occupant && beltSet.has(occupant)) occupant = null;
+      // Moving a non-belt building onto an unrelated belt absorbs/replaces that belt!
+      if (occupant && !def.isBelt && BUILDINGS[occupant.type]?.isBelt) {
+        replacedDestBelt = occupant;
+        occupant = null;
+      }
       if (occupant) {
         const swapOk = canOccupyTile(occupant.type, srcCol, srcRow);
         if (!swapOk.ok) return { ok: false, reason: 'Cannot swap here' };
@@ -1758,6 +1767,10 @@
     }
 
     let refundCash = 0, extraCost = 0, removedBelts = 0, addedBelts = 0;
+    if (replacedDestBelt) {
+      refundCash += BUILDINGS[replacedDestBelt.type].cost;
+      removedBelts += 1;
+    }
     for (const cp of results) {
       if (!cp) continue;
       refundCash += cp.refund;
@@ -1801,6 +1814,7 @@
       rotateInPlace,
       swap: !!swapOther,
       swapOther,
+      replacedDestBelt,
       effDir,
       chainPlans,
       ghostBelts,
@@ -2030,6 +2044,9 @@
       }
       return state.buildDir;
     }
+    // If placing directly on top of a belt, align inline with the belt flow!
+    const under = getTile(col, row)?.building;
+    if (under && BUILDINGS[under.type]?.isBelt) return under.dir;
     // For machines/storage/mergers: prefer pointing into a belt/hopper/consumer neighbor
     for (let d = 0; d < 4; d++) {
       const nb = getNeighbor(col, row, d);
@@ -2091,7 +2108,8 @@
     if (pbtn) {
       if (state.pendingPlace && def && !def.isBelt) {
         const chk = canPlace(state.tool, state.pendingPlace.col, state.pendingPlace.row);
-        const cost = chk.replaceBelt ? (def.cost - BUILDINGS[getTile(state.pendingPlace.col, state.pendingPlace.row).building.type].cost) : def.cost;
+        const curB = getTile(state.pendingPlace.col, state.pendingPlace.row)?.building;
+        const cost = (curB && (chk.replaceBelt || chk.overBelt)) ? Math.max(0, def.cost - BUILDINGS[curB.type].cost) : def.cost;
         pbtn.style.display = '';
         pbtn.disabled = !chk.ok || state.cash < cost;
         pbtn.textContent = chk.ok ? (state.cash < cost ? `Need $${cost}` : `Place $${cost} ✓`) : chk.reason;
@@ -2171,6 +2189,11 @@
         ot.building = null;
       }
     }
+    const rdb = plan.replacedDestBelt;
+    if (rdb && destTile.building === rdb) {
+      oldBelts.push({ col: rdb.col, row: rdb.row, type: rdb.type, dir: rdb.dir });
+      destTile.building = null;
+    }
 
     // Move main building (and swap occupant if applicable)
     b.col = destCol;
@@ -2179,6 +2202,14 @@
     b.justPlaced = 1.0;
     if (def.isBelt) {
       for (const it of b.beltItems) it.fromDir = (b.dir + 2) & 3;
+    }
+    if (rdb && rdb.beltItems?.length) {
+      const inSides = [OPP[rdb.dir], ...getInputDirs(b.type, b.dir)];
+      for (const it of rdb.beltItems) {
+        for (const sd of inSides) {
+          if (canAcceptItem(b, it.type, sd)) { pushItemInto(b, it.type, sd); break; }
+        }
+      }
     }
 
     if (other) {
@@ -2278,13 +2309,24 @@
     const def = BUILDINGS[type];
     const tile = getTile(col, row);
     if (!tile) return false;
-    const prevBelt = check.replaceBelt ? { type: tile.building.type, dir: tile.building.dir } : null;
-    const cost = check.replaceBelt ? (def.cost - BUILDINGS[tile.building.type].cost) : def.cost;
+    const oldB = tile.building;
+    const hasPrevBelt = !!(oldB && (check.replaceBelt || check.overBelt));
+    const prevBelt = hasPrevBelt ? { type: oldB.type, dir: oldB.dir } : null;
+    const cost = hasPrevBelt ? Math.max(0, def.cost - BUILDINGS[oldB.type].cost) : def.cost;
     if (!free && state.cash < cost) { SFX.err(); addToast('Not enough cash!'); return false; }
     if (!free) state.cash -= cost;
-    const finalDir = check.replaceBelt ? tile.building.dir : dir;
+    const finalDir = check.replaceBelt ? oldB.dir : dir;
     const b = createBuilding(type, col, row, finalDir);
-    if (check.replaceBelt) b.beltItems = tile.building.beltItems;
+    if (check.replaceBelt && oldB?.beltItems) {
+      b.beltItems = oldB.beltItems;
+    } else if (check.overBelt && oldB?.beltItems?.length) {
+      const inSides = [OPP[oldB.dir], ...getInputDirs(type, finalDir)];
+      for (const it of oldB.beltItems) {
+        for (const sd of inSides) {
+          if (canAcceptItem(b, it.type, sd)) { pushItemInto(b, it.type, sd); break; }
+        }
+      }
+    }
     tile.building = b;
     if (!free) {
       recordUndo({ kind: 'place', col, row, cost, prevBelt, ref: b });
@@ -3565,7 +3607,7 @@
           float edge = smoothstep(0.0, 0.09, u) * smoothstep(1.0, 0.91, u);
           base = mix(vec3(0.11, 0.14, 0.20), base, edge);
           float center = abs(u - 0.5) * 2.0; // 0 middle -> 1 edge
-          float cv = fract(v * 2.0 - center * 0.62);
+          float cv = fract(v * 2.0 + center * 0.62);
           float stripe = smoothstep(0.14, 0.05, abs(cv - 0.5)) * smoothstep(0.84, 0.68, center);
           base = mix(base, uEmissive + vec3(0.32, 0.42, 0.56), stripe * 0.85);
           // Subtle rib wear lines
@@ -4514,10 +4556,12 @@
   }
 
   function drawBelt3D(c, r, b, ghost = false, overrideInDir = -1) {
+    const pv = state.pendingPlace || state.hoverTile;
+    const isCoveredPreview = !ghost && pv && pv.col === c && pv.row === r && BUILDINGS[state.tool] && !BUILDINGS[state.tool].isBelt && canPlace(state.tool, c, r).ok;
     const isLifted = !ghost && state.movingFrom && ((state.movingFrom.col === c && state.movingFrom.row === r) || !!state.movingFrom.beltSet?.has(b));
     const prevAlpha = curAlpha;
     if (ghost) curAlpha = 0.62;
-    else if (isLifted) curAlpha = 0.28;
+    else if (isLifted || isCoveredPreview) curAlpha = 0.28;
 
     let inDir = overrideInDir >= 0 ? overrideInDir : getIncomingDir(c, r, b);
     if (inDir === b.dir) inDir = (b.dir + 2) & 3;
@@ -4945,7 +4989,8 @@
     if (activeBuildType === 'hopper') {
       for (let c = 2; c <= 23; c++) {
         if (!isSectorUnlocked(c, GRID_H - 1)) continue;
-        const occ = !!state.grid[GRID_H - 1][c].building;
+        const eb = state.grid[GRID_H - 1][c].building;
+        const occ = !!eb && !BUILDINGS[eb.type].isBelt;
         const isSelf = state.movingFrom && state.movingFrom.col === c && state.movingFrom.row === GRID_H - 1;
         drawM(MESH.box, c + 0.5, 0.03, GRID_H - 0.5, 0.88, 0.04, 0.88, (occ && !isSelf) ? '#ff5c5c' : '#50c4ff', { alpha: 0.42 * pulse, unlit: true });
       }
@@ -4958,7 +5003,8 @@
           : activeDef.needsDeposit === 'vein' ? (d.kind === 'iron' || d.kind === 'copper' || d.kind === 'quartz')
           : d.kind === 'geothermal';
         if (!match) continue;
-        const occ = !!state.grid[d.row][d.col].building;
+        const eb = state.grid[d.row][d.col].building;
+        const occ = !!eb && !BUILDINGS[eb.type].isBelt;
         const isSelf = state.movingFrom && state.movingFrom.col === d.col && state.movingFrom.row === d.row;
         if (occ && !isSelf) continue;
         drawM(MESH.torusThin, d.col + 0.5, 0.06, d.row + 0.5, 1.0, 0.6, 1.0, '#66ff88', { emissive: '#3ae05d', emStr: 0.85, unlit: true });
@@ -5214,10 +5260,10 @@
       const chk = canPlace(state.tool, col, row);
       if (chk.ok) {
         const curB = getTile(col, row)?.building;
-        const cost = chk.replaceBelt && curB ? (def.cost - BUILDINGS[curB.type].cost) : def.cost;
+        const cost = (curB && (chk.replaceBelt || chk.overBelt)) ? Math.max(0, def.cost - BUILDINGS[curB.type].cost) : def.cost;
         if (state.cash < cost) drawPill(p.x, p.y, `✗ Need $${cost}`, 'rgba(110,22,22,0.94)', '#ff8080');
         else if (state.pendingPlace) drawPill(p.x, p.y, `✓ Tap again or Place ($${cost})`, 'rgba(16,96,42,0.95)', '#82ff9e');
-        else drawPill(p.x, p.y, chk.replaceBelt ? `✓ Upgrade +$${cost}` : `✓ $${cost}`, 'rgba(16,96,42,0.94)', '#82ff9e');
+        else drawPill(p.x, p.y, chk.replaceBelt ? `✓ Upgrade +$${cost}` : (chk.overBelt ? `✓ Splice $${cost}` : `✓ $${cost}`), 'rgba(16,96,42,0.94)', '#82ff9e');
       } else if (chk.reason) {
         const existingBelt = def.isBelt && getTile(col, row)?.building && BUILDINGS[getTile(col, row).building.type].isBelt;
         if (existingBelt) drawPill(p.x, p.y, '↻ Tap to rotate belt', 'rgba(18,64,108,0.94)', '#7cd4ff');
