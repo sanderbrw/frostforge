@@ -1,0 +1,12 @@
+{
+  "name": "frostforge",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "."
+  }
+  // Optional: uncomment to manage the custom domain via Wrangler instead of the dashboard
+  // (ensure no conflicting CNAME record exists for frostforge.brauwers.be first):
+  // "routes": [
+  //   { "pattern": "frostforge.brauwers.be", "custom_domain": true }
+  // ]
+}

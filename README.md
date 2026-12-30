@@ -51,3 +51,13 @@ python3 -m http.server 8000
 ```
 
 Then visit `http://localhost:8000`.
+
+## Deploying on Cloudflare Workers (`frostforge.brauwers.be`)
+
+This repo is pre-configured for **Cloudflare Workers Static Assets** via `wrangler.jsonc`, `.assetsignore`, and `_headers` (keeping `index.html` at the root so local opening and GitHub Pages also continue to work):
+
+1. In the Cloudflare dashboard, go to **Workers & Pages → Create application → Connect to Git** and select `sanderbrw/frostforge`.
+2. Set the Worker **name** to `frostforge` (matching `wrangler.jsonc`), **Production branch** to `main`, leave the **Build command** empty, and use the default **Deploy command** (`npx wrangler deploy`).
+3. Once deployed, go to the Worker's **Settings → Domains & Routes → Add → Custom Domain** and add `frostforge.brauwers.be`.
+   - Alternatively, uncomment the `routes` block in `wrangler.jsonc` (make sure there is no existing conflicting CNAME record for `frostforge.brauwers.be`).
+
