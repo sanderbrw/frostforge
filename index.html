@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>FrostForge v2 — Arctic Isometric Factory</title>
+<title>FrostForge 3D — Arctic Factory</title>
 <link rel="icon" href="data:," />
 <style>
   :root {
@@ -35,7 +35,12 @@
     touch-action: none;
   }
 
-  #gameCanvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #gameCanvas, #overlayCanvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+  #gameCanvas { cursor: grab; z-index: 1; }
+  #overlayCanvas { pointer-events: none; z-index: 5; }
+  #gameCanvas.mode-orbit { cursor: move; }
+  .action-btn.orbit-on { background: linear-gradient(180deg, rgba(38, 178, 224, 0.96), rgba(16, 114, 168, 0.96)); border-color: #9ceeff; box-shadow: 0 0 12px rgba(71, 224, 255, 0.45), var(--shadow-hud); }
+  .cam-needle { display: inline-block; transition: none; }
   #gameCanvas.mode-build { cursor: crosshair; }
   #gameCanvas.mode-delete { cursor: not-allowed; }
   #gameCanvas.panning { cursor: grabbing; }
@@ -451,6 +456,7 @@
 </head>
 <body>
 <canvas id="gameCanvas"></canvas>
+<canvas id="overlayCanvas"></canvas>
 
 <div class="hud-layer">
   <div class="hud-top">
@@ -507,11 +513,14 @@
       <button class="action-btn icon-only" id="muteBtn" title="Toggle Sound">
         <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       </button>
-      <button class="action-btn icon-only hide-sm" id="rotCamLeftBtn" title="Rotate Camera Left (Shift+E / ,)">
+      <button class="action-btn icon-only" id="orbitModeBtn" title="Free 3D Orbit Mode (Right-drag / Alt-drag anytime)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3a12 12 0 0 1 0 18"/></svg>
+      </button>
+      <button class="action-btn icon-only hide-sm" id="rotCamLeftBtn" title="Snap Camera Left 90° (Shift+E)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
       </button>
-      <button class="action-btn" id="rotCamRightBtn" title="Rotate Camera 90° (E / .) — Right-click for CCW">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      <button class="action-btn" id="rotCamRightBtn" title="Snap Camera Right 90° (Hold E / , / . to spin freely, [ ] to tilt)">
+        <svg id="camCompassNeedle" class="cam-needle" viewBox="0 0 24 24" width="15" height="15"><polygon points="12,2 16,12 12,10 8,12" fill="#ff7373"/><polygon points="12,22 16,12 12,14 8,12" fill="#dcecff"/></svg>
         <span class="cam-compass" id="camCompass">N</span>
       </button>
       <button class="action-btn icon-only" id="resetCamBtn" title="Reset Camera (Home)">
@@ -655,7 +664,8 @@
         <div class="control-item"><span class="kbd">F</span> / <span class="kbd">Move</span> Relocate or swap buildings free</div>
         <div class="control-item"><span class="kbd">Q</span> Eyedropper copy tool</div>
         <div class="control-item"><span class="kbd">R</span> Rotate machine / belt</div>
-        <div class="control-item"><span class="kbd">E</span> / <span class="kbd">Shift+E</span> Rotate camera 90&deg;</div>
+        <div class="control-item"><span class="kbd">Right-Drag</span> Free 3D Orbit &amp; Tilt</div>
+        <div class="control-item"><span class="kbd">E</span>/<span class="kbd">,</span>/<span class="kbd">.</span> Spin &middot; <span class="kbd">[</span>/<span class="kbd">]</span> Tilt</div>
         <div class="control-item"><span class="kbd">Z</span> Undo last place / move (100%)</div>
         <div class="control-item"><span class="kbd">WASD</span> Move lead worker</div>
         <div class="control-item"><span class="kbd">Click &#128142;</span> Collect Cryo Slug</div>
@@ -974,8 +984,17 @@
     lastToastTime: 0,
     minimapVisible: true,
 
-    // Camera
-    camX: 0, camY: 0, zoom: 1.0, targetZoom: 1.0, camRot: 0,
+    // Free 3D Orbit Camera
+    camTargetX: 7.0, camTargetZ: 13.6,
+    targetCamX: 7.0, targetCamZ: 13.6,
+    camYaw: -0.66, targetYaw: -0.66,
+    camPitch: 0.68, targetPitch: 0.68,
+    camDist: 17.5, targetDist: 17.5,
+    orbitMode: false,
+    isOrbiting: false,
+    camRot: 0,
+    // Legacy aliases (updated by 3D camera)
+    camX: 0, camY: 0, zoom: 1.0, targetZoom: 1.0,
 
     // Input
     keys: {},
@@ -1001,13 +1020,16 @@
   initEmptyGrid();
 
   // Ambient screen-space snowflakes
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 110; i++) {
     state.snowFlakes.push({
-      x: Math.random(), y: Math.random(),
-      r: 1.2 + Math.random() * 2.2,
-      vx: -0.012 - Math.random() * 0.018,
-      vy: 0.03 + Math.random() * 0.045,
-      a: 0.25 + Math.random() * 0.42
+      x: -4 + Math.random() * (GRID_W + 8),
+      y: Math.random() * 11,
+      z: -4 + Math.random() * (GRID_H + 8),
+      r: 0.04 + Math.random() * 0.055,
+      vx: -0.25 - Math.random() * 0.35,
+      vy: -0.65 - Math.random() * 0.65,
+      vz: 0.1 + (Math.random() - 0.5) * 0.28,
+      phase: Math.random() * Math.PI * 2
     });
   }
 
@@ -1032,57 +1054,35 @@
     return best;
   }
 
-  // Isometric Projection (supports 90° camera rotation around map center)
+  // True 3D World Coordinates (X = col, Y = height, Z = row)
   const CENTER_C = GRID_W / 2;
   const CENTER_R = GRID_H / 2;
-  const COMPASS_LABELS = ['N', 'E', 'S', 'W'];
+  const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const DIRS_ANGLE = [Math.PI, Math.PI / 2, 0, -Math.PI / 2]; // local +Z faces output dir
 
-  function rotateGridDelta(dc, dr, rot = state.camRot) {
-    const r = rot & 3;
-    if (r === 1) return { vc: -dr, vr: dc };
-    if (r === 2) return { vc: -dc, vr: -dr };
-    if (r === 3) return { vc: dr, vr: -dc };
-    return { vc: dc, vr: dr };
-  }
-  function invRotateGridDelta(vc, vr, rot = state.camRot) {
-    const r = rot & 3;
-    if (r === 1) return { dc: vr, dr: -vc };
-    if (r === 2) return { dc: -vc, dr: -vr };
-    if (r === 3) return { dc: -vr, dr: vc };
-    return { dc: vc, dr: vr };
-  }
-  function toViewCoords(col, row) {
-    return rotateGridDelta(col - CENTER_C, row - CENTER_R);
+  function gridToWorld(col, row, z = 0) {
+    return { x: col, y: z / 52, z: row };
   }
   function getDepth(col, row) {
-    const v = toViewCoords(col, row);
-    return v.vc + v.vr;
-  }
-  function gridDeltaToWorld(dc, dr) {
-    const v = rotateGridDelta(dc, dr);
-    return { x: (v.vc - v.vr) * (TILE_W / 2), y: (v.vc + v.vr) * (TILE_H / 2) };
-  }
-  function gridToWorld(col, row, z = 0) {
-    const v = toViewCoords(col, row);
-    return { x: (v.vc - v.vr) * (TILE_W / 2), y: (v.vc + v.vr) * (TILE_H / 2) - z };
-  }
-  function worldToGrid(wx, wy) {
-    const vc = (wx / (TILE_W / 2) + wy / (TILE_H / 2)) / 2;
-    const vr = (wy / (TILE_H / 2) - wx / (TILE_W / 2)) / 2;
-    const d = invRotateGridDelta(vc, vr);
-    return { col: d.dc + CENTER_C, row: d.dr + CENTER_R };
+    return col + row;
   }
   function updateCamCompass() {
+    const yawDeg = ((-state.camYaw * 180 / Math.PI) % 360 + 360) % 360;
+    const idx = Math.round(yawDeg / 45) & 7;
     const el = document.getElementById('camCompass');
-    if (el) el.textContent = COMPASS_LABELS[state.camRot & 3];
+    if (el) el.textContent = COMPASS_LABELS[idx];
+    const needle = document.getElementById('camCompassNeedle');
+    if (needle) needle.style.transform = `rotate(${-yawDeg}deg)`;
   }
 
-  // Canvas & Minimap Setup
+  // Dual Canvases: WebGL 3D + crisp 2D screen-space overlay
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
+  const overlayCanvas = document.getElementById('overlayCanvas');
+  const octx = overlayCanvas.getContext('2d');
   const mmCanvas = document.getElementById('minimapCanvas');
   const mmCtx = mmCanvas.getContext('2d');
   let vw = window.innerWidth, vh = window.innerHeight, dpr = 1;
+  let gl = null, isWebGL2 = false;
 
   let lastIsMobile = window.innerWidth < 720;
   function resize() {
@@ -1092,7 +1092,10 @@
     vh = rect.height || window.innerHeight;
     canvas.width = Math.max(1, Math.floor(vw * dpr));
     canvas.height = Math.max(1, Math.floor(vh * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    overlayCanvas.width = Math.max(1, Math.floor(vw * dpr));
+    overlayCanvas.height = Math.max(1, Math.floor(vh * dpr));
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
     const nowMobile = vw < 720;
     if (nowMobile && !lastIsMobile) {
       state.minimapVisible = false;
@@ -1108,35 +1111,32 @@
   resize();
 
   function clampCamera() {
-    state.camX = Math.max(-1180, Math.min(1180, state.camX));
-    state.camY = Math.max(-680, Math.min(680, state.camY));
-  }
-  function screenToWorld(sx, sy) {
-    return { x: (sx - vw / 2) / state.zoom + state.camX, y: (sy - vh / 2) / state.zoom + state.camY };
+    state.targetCamX = Math.max(-2.5, Math.min(GRID_W + 2.5, state.targetCamX));
+    state.targetCamZ = Math.max(-2.5, Math.min(GRID_H + 3.0, state.targetCamZ));
+    state.targetPitch = Math.max(0.24, Math.min(1.42, state.targetPitch));
+    state.targetDist = Math.max(7.5, Math.min(44, state.targetDist));
+    state.camTargetX = Math.max(-2.5, Math.min(GRID_W + 2.5, state.camTargetX));
+    state.camTargetZ = Math.max(-2.5, Math.min(GRID_H + 3.0, state.camTargetZ));
+    state.camPitch = Math.max(0.24, Math.min(1.42, state.camPitch));
+    state.camDist = Math.max(7.5, Math.min(44, state.camDist));
   }
   function rotateCamera(delta) {
-    const focus = worldToGrid(state.camX, state.camY);
-    state.camRot = (state.camRot + delta + 4) & 3;
-    const nc = gridToWorld(focus.col, focus.row, 0);
-    state.camX = nc.x;
-    state.camY = nc.y;
-    clampCamera();
-    updateCamCompass();
+    // Snap cleanly to 90° steps relative to hero angle (-0.66)
+    const step = Math.PI / 2;
+    const base = -0.66;
+    const k = Math.round((state.targetYaw - base) / step);
+    state.targetYaw = base + (k - delta) * step;
     SFX.belt();
-    renderMinimap();
   }
   function resetCamera() {
     const isNarrow = vw < 720;
-    state.camRot = 0;
-    updateCamCompass();
-    // Frame Sector 0 starter loop with peek of Sector 1 & 2 frost barriers!
-    const center = gridToWorld(isNarrow ? 6.0 : 7.0, isNarrow ? 14.3 : 13.6, 0);
-    state.camX = center.x;
-    state.camY = center.y;
-    const fitZoom = isNarrow ? Math.min(vw / 780, vh / 640) : Math.min(vw / 1240, vh / 700);
-    state.zoom = Math.max(0.55, Math.min(1.12, fitZoom * 1.02));
-    state.targetZoom = state.zoom;
+    state.targetCamX = isNarrow ? 5.6 : 6.5;
+    state.targetCamZ = isNarrow ? 15.2 : 15.0;
+    state.targetYaw = -0.66;
+    state.targetPitch = 0.66;
+    state.targetDist = isNarrow ? 24.5 : 19.6;
     clampCamera();
+    updateCamCompass();
   }
 
   // =========================================================================
@@ -1278,7 +1278,7 @@
       }
       state.cash += entry.cost;
       const wp = gridToWorld(entry.col + 0.5, entry.row + 0.5, 24);
-      state.popups.push({ x: wp.x, y: wp.y, text: `Undo +$${entry.cost}`, color: '#ffe099', life: 1.2 });
+      state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `Undo +$${entry.cost}`, color: '#ffe099', life: 1.2 });
       spawnBurst(entry.col + 0.5, entry.row + 0.5, 14, '#ffe099', 10);
       if (state.selectedTile && state.selectedTile.col === entry.col && state.selectedTile.row === entry.row) {
         state.selectedTile = null; updateInspector();
@@ -1515,7 +1515,7 @@
       addToast(`Refunded ${b.shards} Cryo Shard${b.shards > 1 ? 's' : ''}`);
     }
     const w = gridToWorld(col + 0.5, row + 0.5, 22);
-    state.popups.push({ x: w.x, y: w.y, text: `+$${refund}`, color: '#8af59a', life: 1.1 });
+    state.popups.push({ x: w.x, y: w.y, z: w.z, text: `+$${refund}`, color: '#8af59a', life: 1.1 });
     spawnBurst(col + 0.5, row + 0.5, 18, '#ffd27d', 10);
     tile.building = null;
     if (state.selectedTile && state.selectedTile.col === col && state.selectedTile.row === row) {
@@ -1533,7 +1533,7 @@
     state.cash -= cost; b.level++; b.justPlaced = 1.0;
     SFX.upgrade();
     const w = gridToWorld(b.col + 0.5, b.row + 0.5, 44);
-    state.popups.push({ x: w.x, y: w.y, text: `Lv.${b.level}!`, color: '#ffd95e', life: 1.3 });
+    state.popups.push({ x: w.x, y: w.y, z: w.z, text: `Lv.${b.level}!`, color: '#ffd95e', life: 1.3 });
     spawnBurst(b.col + 0.5, b.row + 0.5, 24, '#ffd95e', 16);
     updateInspector();
     saveGame();
@@ -1549,7 +1549,7 @@
     b.justPlaced = 1.0;
     SFX.slug();
     const w = gridToWorld(b.col + 0.5, b.row + 0.5, 52);
-    state.popups.push({ x: w.x, y: w.y, text: `OC ${100 + b.shards * 50}%!`, color: '#69f2ff', life: 1.4 });
+    state.popups.push({ x: w.x, y: w.y, z: w.z, text: `OC ${100 + b.shards * 50}%!`, color: '#69f2ff', life: 1.4 });
     spawnBurst(b.col + 0.5, b.row + 0.5, 26, '#47e0ff', 18);
     updateInspector();
     saveGame();
@@ -1571,7 +1571,7 @@
     spawnBurst(midC, midR, 28, '#bceeff', 42);
     spawnBurst(midC, midR, 38, '#ffffff', 24);
     const w = gridToWorld(midC, midR, 42);
-    state.popups.push({ x: w.x, y: w.y, text: `${s.name} Unlocked!`, color: '#9cf2ff', life: 2.0 });
+    state.popups.push({ x: w.x, y: w.y, z: w.z, text: `${s.name} Unlocked!`, color: '#9cf2ff', life: 2.0 });
     addToast(`Unlocked ${s.name}! (${s.desc})`, true);
     if (sectorId === 2) addToast('2nd Loading Dock Active — Dual Trucks Enabled!');
     saveGame();
@@ -1740,14 +1740,14 @@
     });
   }
 
-  function addIncome(amount, wx, wy, showPopup = true) {
+  function addIncome(amount, wx, wy, showPopup = true, wz = 0) {
     if (amount <= 0) return;
     const boosted = Math.round(amount * state.flowMult);
     state.cash += boosted;
     state.totalEarned += boosted;
     state.incomeLog.push({ t: state.time, amount: boosted });
     if (showPopup) {
-      state.popups.push({ x: wx, y: wy, text: `+$${boosted}`, color: '#78ff8c', life: 1.25 });
+      state.popups.push({ x: wx, y: wy, z: wz, text: `+$${boosted}`, color: '#78ff8c', life: 1.25 });
     }
     const pill = document.getElementById('cashPill');
     pill.classList.remove('cash-pulse'); void pill.offsetWidth; pill.classList.add('cash-pulse');
@@ -1802,7 +1802,7 @@
       addToast(`TIER ${next.level} UNLOCKED! +$${tier.bonusCash}${tier.bonusShards ? ` · +${tier.bonusShards} Shard` : ''}`, true);
       const center = gridToWorld(6.5, 14.5, 50);
       spawnBurst(6.5, 14.5, 65, '#ffd95e', 30);
-      state.popups.push({ x: center.x, y: center.y, text: `TIER ${next.level}!`, color: '#ffd95e', life: 2.0 });
+      state.popups.push({ x: center.x, y: center.y, z: center.z, text: `TIER ${next.level}!`, color: '#ffd95e', life: 2.0 });
       buildDockUI();
       saveGame();
     }
@@ -1814,19 +1814,21 @@
   function spawnBurst(col, row, z, color, count = 8) {
     const p = gridToWorld(col, row, z);
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2, spd = 30 + Math.random() * 88;
+      const a = Math.random() * Math.PI * 2, spd = 0.8 + Math.random() * 2.2;
       state.particles.push({
-        x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.55 - 38 - Math.random() * 52,
-        g: 190, size: 2.8 + Math.random() * 4.2, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8, kind: 'spark'
+        x: p.x, y: p.y, z: p.z,
+        vx: Math.cos(a) * spd, vy: 1.2 + Math.random() * 2.2, vz: Math.sin(a) * spd,
+        g: -5.5, size: 0.05 + Math.random() * 0.06, color, life: 0.48 + Math.random() * 0.35, maxLife: 0.83, kind: 'spark'
       });
     }
   }
-  function spawnSmoke(col, row, z, color = 'rgba(248,252,255,0.8)', size = 8) {
+  function spawnSmoke(col, row, z, color = '#f4f9ff', size = 8) {
     const p = gridToWorld(col, row, z);
     state.particles.push({
-      x: p.x + (Math.random() - 0.5) * 6, y: p.y,
-      vx: -10 + (Math.random() - 0.5) * 14, vy: -26 - Math.random() * 14,
-      g: -6, size: size * (0.75 + Math.random() * 0.45), color, life: 1.05 + Math.random() * 0.45, maxLife: 1.5, kind: 'smoke'
+      x: p.x + (Math.random() - 0.5) * 0.14, y: p.y, z: p.z + (Math.random() - 0.5) * 0.14,
+      vx: -0.18 + (Math.random() - 0.5) * 0.25, vy: 0.72 + Math.random() * 0.4, vz: -0.12 + (Math.random() - 0.5) * 0.25,
+      g: 0.12, size: Math.max(0.08, (size / 58) * (0.75 + Math.random() * 0.45)), color,
+      life: 1.05 + Math.random() * 0.45, maxLife: 1.5, kind: 'smoke'
     });
   }
   function addToast(text, isTierUp = false) {
@@ -1935,11 +1937,12 @@
   function simulate(dt) {
     state.time += dt;
 
-    // Screen-space snow flurries
+    // 3D drifting arctic snow flurries
     for (const sf of state.snowFlakes) {
-      sf.x += sf.vx * dt; sf.y += sf.vy * dt;
-      if (sf.y > 1.02) { sf.y = -0.02; sf.x = Math.random(); }
-      if (sf.x < -0.02) sf.x = 1.02;
+      sf.x += (sf.vx + Math.sin(state.time * 0.8 + sf.phase) * 0.18) * dt;
+      sf.y += sf.vy * dt;
+      sf.z += (sf.vz + Math.cos(state.time * 0.6 + sf.phase) * 0.14) * dt;
+      if (sf.y < 0.05) { sf.y = 10 + Math.random() * 2; sf.x = -4 + Math.random() * (GRID_W + 8); sf.z = -4 + Math.random() * (GRID_H + 8); }
     }
 
     // Surge & Flow decay
@@ -2192,7 +2195,7 @@
           const instant = Math.round(tr.cargoValue * 0.45);
           const stack = tr.cargoValue - instant;
           const tw = gridToWorld(tr.col, tr.row, 48);
-          addIncome(instant, tw.x, tw.y, true);
+          addIncome(instant, tw.x, tw.y, true, tw.z);
           if (stack > 0) spawnCashPile(stack, tr.col);
           SFX.truck();
         }
@@ -2211,16 +2214,17 @@
     for (const s of state.slugs) s.bob += dt * 3.0;
     updateWorkers(dt, activeHoppers);
 
-    // 5. Cash piles, Particles, Popups
+    // 5. Cash piles, 3D Particles, 3D Popups
     for (const p of state.cashPiles) p.age += dt;
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i]; p.life -= dt;
       if (p.life <= 0) { state.particles.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
-      if (p.kind === 'smoke') p.size += dt * 6;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy += p.g * dt;
+      if (p.kind === 'spark' && p.y < 0.02) { p.y = 0.02; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; }
+      if (p.kind === 'smoke') p.size += dt * 0.14;
     }
     for (let i = state.popups.length - 1; i >= 0; i--) {
-      const p = state.popups[i]; p.life -= dt; p.y -= dt * 38;
+      const p = state.popups[i]; p.life -= dt; p.y += dt * 1.15;
       if (p.life <= 0) state.popups.splice(i, 1);
     }
 
@@ -2234,8 +2238,22 @@
     state.saveTimer += dt;
     if (state.saveTimer >= 10) { state.saveTimer = 0; saveGame(); }
 
-    // Smooth zoom & cash roll
-    state.zoom += (state.targetZoom - state.zoom) * Math.min(1, dt * 10);
+    // Smooth 3D orbit camera & cash roll
+    const yawRate = 1.65, pitchRate = 1.05;
+    if (state.keys['KeyE'] && !state.keys['ShiftLeft'] && !state.keys['ShiftRight']) state.targetYaw -= yawRate * dt;
+    if (state.keys['KeyE'] && (state.keys['ShiftLeft'] || state.keys['ShiftRight'])) state.targetYaw += yawRate * dt;
+    if (state.keys['Comma']) state.targetYaw += yawRate * dt;
+    if (state.keys['Period']) state.targetYaw -= yawRate * dt;
+    if (state.keys['BracketLeft']) state.targetPitch -= pitchRate * dt;
+    if (state.keys['BracketRight']) state.targetPitch += pitchRate * dt;
+    clampCamera();
+    const kCam = Math.min(1, dt * 11);
+    state.camTargetX += (state.targetCamX - state.camTargetX) * kCam;
+    state.camTargetZ += (state.targetCamZ - state.camTargetZ) * kCam;
+    state.camYaw += (state.targetYaw - state.camYaw) * kCam;
+    state.camPitch += (state.targetPitch - state.camPitch) * kCam;
+    state.camDist += (state.targetDist - state.camDist) * kCam;
+    updateCamCompass();
     state.displayCash += (state.cash - state.displayCash) * Math.min(1, dt * 10);
     if (Math.abs(state.cash - state.displayCash) < 0.6) state.displayCash = state.cash;
   }
@@ -2247,7 +2265,7 @@
     SFX.slug();
     spawnBurst(slug.col, slug.row, 18, slug.color, 18);
     const w = gridToWorld(slug.col, slug.row, 34);
-    state.popups.push({ x: w.x, y: w.y, text: '+1 Shard!', color: '#78f5ff', life: 1.5 });
+    state.popups.push({ x: w.x, y: w.y, z: w.z, text: '+1 Shard!', color: '#78f5ff', life: 1.5 });
     addToast('Collected Cryo Slug! +1 Overclock Shard', true);
     saveGame();
   }
@@ -2259,11 +2277,11 @@
     if (cr.reward === 'shard') {
       state.shards += 1;
       SFX.slug();
-      state.popups.push({ x: w.x, y: w.y, text: 'Supply: +1 Shard!', color: '#78f5ff', life: 1.6 });
+      state.popups.push({ x: w.x, y: w.y, z: w.z, text: 'Supply: +1 Shard!', color: '#78f5ff', life: 1.6 });
       addToast('Supply Drop: +1 Cryo Shard!', true);
     } else {
       const bonus = Math.round(120 * currentTier().level * state.flowMult);
-      addIncome(bonus, w.x, w.y, true);
+      addIncome(bonus, w.x, w.y, true, w.z);
       addToast(`Supply Drop: +$${bonus}!`, true);
     }
     spawnBurst(cr.col, cr.row, 18, '#ffd95e', 20);
@@ -2283,8 +2301,10 @@
       let tvx = 0, tvy = 0;
       const underManual = w.isLead && state.manualTimer > 0;
       if (underManual && isManual) {
-        const dRot = invRotateGridDelta(moveX + moveY, moveY - moveX);
-        const dc = dRot.dc, dr = dRot.dr;
+        const sY = Math.sin(state.camYaw), cY = Math.cos(state.camYaw);
+        // fwd = (-sY, -cY) when moveY = -1; right = (cY, -sY) when moveX = +1
+        const dc = moveX * cY - moveY * (-sY);
+        const dr = moveX * (-sY) - moveY * (-cY);
         const len = Math.hypot(dc, dr) || 1;
         tvx = (dc / len) * w.speed; tvy = (dr / len) * w.speed;
       } else if (!underManual) {
@@ -2357,7 +2377,7 @@
       w.col = Math.max(0.25, Math.min(GRID_W - 0.25, w.col + w.vx * dt));
       w.row = Math.max(0.25, Math.min(GRID_H - 0.15, w.row + w.vy * dt));
       const spd = Math.hypot(w.vx, w.vy);
-      if (spd > 0.18) { w.walkPhase += dt * (4 + spd * 3.2); w.dir = gridDeltaToWorld(w.vx, w.vy).x >= 0 ? 1 : -1; }
+      if (spd > 0.18) { w.walkPhase += dt * (4 + spd * 3.2); w.heading = Math.atan2(w.vx, w.vy); w.dir = 1; }
       else w.walkPhase *= 0.85;
 
       // Collect cash piles onto swaying tower
@@ -2367,7 +2387,7 @@
           const picked = state.cashPiles.splice(i, 1)[0];
           if (w.carry.length > 0 && w.carry[0] !== 'cash') {
             const pt = gridToWorld(picked.col, picked.row, 34);
-            addIncome(picked.amount, pt.x, pt.y, true);
+            addIncome(picked.amount, pt.x, pt.y, true, pt.z);
           } else {
             const addBills = Math.max(1, Math.min(8 - w.carry.length, picked.count));
             for (let k = 0; k < addBills; k++) w.carry.push('cash');
@@ -2378,7 +2398,7 @@
       }
       // Bank cash stack at Cash Pad
       if (w.carry.length > 0 && w.carry[0] === 'cash' && Math.hypot(CASH_PAD.col + 0.5 - w.col, CASH_PAD.row - 0.05 - w.row) < 1.0) {
-        if (w.carryCashVal > 0) { const pt = gridToWorld(w.col, w.row, 55); addIncome(w.carryCashVal, pt.x, pt.y, true); w.carryCashVal = 0; }
+        if (w.carryCashVal > 0) { const pt = gridToWorld(w.col, w.row, 55); addIncome(w.carryCashVal, pt.x, pt.y, true, pt.z); w.carryCashVal = 0; }
         w.carry = [];
       }
       // Scoop overflow outPiles
@@ -2428,7 +2448,7 @@
       }
 
       // Spring sway physics
-      const targetSway = gridDeltaToWorld(w.vx, w.vy).x * -0.0033;
+      const targetSway = (w.vx * Math.cos(state.camYaw) - w.vy * Math.sin(state.camYaw)) * -0.045;
       w.swayVel += ((targetSway - w.swayX) * 28 - w.swayVel * 6.5) * dt;
       w.swayX += w.swayVel * dt;
     }
@@ -2509,1007 +2529,1632 @@
     } catch (_) { return false; }
   }
 
-  // =========================================================================
-  // RENDERING PRIMITIVES
-  // =========================================================================
-  function poly(pts, fill, stroke = null, lw = 1) {
-    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
-  }
-  function drawIsoBox(c, r, hc, hr, z0, z1, topCol, leftCol, rightCol, stroke = null) {
-    const topPts = [
-      gridToWorld(c - hc, r - hr, z1),
-      gridToWorld(c + hc, r - hr, z1),
-      gridToWorld(c + hc, r + hr, z1),
-      gridToWorld(c - hc, r + hr, z1),
-    ];
-    let bi = 0;
-    for (let i = 1; i < 4; i++) if (topPts[i].y > topPts[bi].y) bi = i;
-    const pBot = topPts[bi];
-    const pPrev = topPts[(bi + 3) & 3];
-    const pNext = topPts[(bi + 1) & 3];
-    const pLeft = pPrev.x < pNext.x ? pPrev : pNext;
-    const pRight = pPrev.x < pNext.x ? pNext : pPrev;
-    const dz = z1 - z0;
-    poly([pLeft, pBot, { x: pBot.x, y: pBot.y + dz }, { x: pLeft.x, y: pLeft.y + dz }], leftCol, stroke, 0.8);
-    poly([pBot, pRight, { x: pRight.x, y: pRight.y + dz }, { x: pBot.x, y: pBot.y + dz }], rightCol, stroke, 0.8);
-    poly(topPts, topCol, stroke, 0.8);
-  }
-  function drawIsoDiamond(c, r, hc, hr, z, fill, stroke = null, lw = 1) {
-    const pN = gridToWorld(c - hc, r - hr, z), pE = gridToWorld(c + hc, r - hr, z);
-    const pS = gridToWorld(c + hc, r + hr, z), pW = gridToWorld(c - hc, r + hr, z);
-    poly([pN, pE, pS, pW], fill, stroke, lw);
-  }
-  function drawIsoCylinder(x, y, rx, ry, h, sideCol, shadeCol, topCol, stroke = null) {
-    const g = ctx.createLinearGradient(x - rx, y, x + rx, y);
-    g.addColorStop(0, shadeCol); g.addColorStop(0.32, sideCol); g.addColorStop(0.68, sideCol); g.addColorStop(1, shadeCol);
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI, false);
-    ctx.lineTo(x - rx, y - h); ctx.ellipse(x, y - h, rx, ry, 0, Math.PI, 0, true); ctx.closePath();
-    ctx.fillStyle = g; ctx.fill();
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
-    ctx.beginPath(); ctx.ellipse(x, y - h, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = topCol; ctx.fill();
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
-  }
-
-  function isVisible(wx, wy, margin = 120) {
-    const sx = (wx - state.camX) * state.zoom + vw / 2;
-    const sy = (wy - state.camY) * state.zoom + vh / 2;
-    return sx > -margin && sx < vw + margin && sy > -margin && sy < vh + margin;
-  }
 
   // =========================================================================
-  // ITEMS (All 11 Resources + Cash)
+  // PURE WEBGL 3D ENGINE (Zero External Dependencies, Full Free 360° Camera)
   // =========================================================================
-  function drawItem(type, x, y, scale = 1, rot = 0) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  function hexToRgb(hex) {
+    if (Array.isArray(hex)) return hex;
+    if (typeof hex !== 'string') return [1, 1, 1];
+    if (hex.startsWith('rgb')) {
+      const m = hex.match(/[\d.]+/g);
+      return m ? [+m[0] / 255, +m[1] / 255, +m[2] / 255] : [1, 1, 1];
+    }
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+  const colorCache = new Map();
+  function rgb(hex) {
+    let v = colorCache.get(hex);
+    if (!v) { v = hexToRgb(hex); colorCache.set(hex, v); }
+    return v;
+  }
+
+  // Matrix4 column-major math
+  const M4 = {
+    create: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+    mul(out, a, b) {
+      const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+      const a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      for (let i = 0; i < 4; i++) {
+        const b0=b[i*4],b1=b[i*4+1],b2=b[i*4+2],b3=b[i*4+3];
+        out[i*4]   = b0*a00 + b1*a10 + b2*a20 + b3*a30;
+        out[i*4+1] = b0*a01 + b1*a11 + b2*a21 + b3*a31;
+        out[i*4+2] = b0*a02 + b1*a12 + b2*a22 + b3*a32;
+        out[i*4+3] = b0*a03 + b1*a13 + b2*a23 + b3*a33;
+      }
+      return out;
+    },
+    perspective(out, fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far);
+      out.fill(0);
+      out[0] = f / aspect; out[5] = f;
+      out[10] = (far + near) * nf; out[11] = -1;
+      out[14] = 2 * far * near * nf;
+      return out;
+    },
+    ortho(out, l, r, b, t, n, f) {
+      out.fill(0);
+      out[0] = 2 / (r - l); out[5] = 2 / (t - b); out[10] = -2 / (f - n);
+      out[12] = -(r + l) / (r - l); out[13] = -(t + b) / (t - b); out[14] = -(f + n) / (f - n); out[15] = 1;
+      return out;
+    },
+    lookAt(out, ex, ey, ez, tx, ty, tz, ux = 0, uy = 1, uz = 0) {
+      let zx = ex - tx, zy = ey - ty, zz = ez - tz;
+      let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+      let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+      let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+      const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+      out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+      out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+      out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+      out[12] = -(xx*ex + xy*ey + xz*ez);
+      out[13] = -(yx*ex + yy*ey + yz*ez);
+      out[14] = -(zx*ex + zy*ey + zz*ez);
+      out[15] = 1;
+      return out;
+    },
+    // TRS: translate, rotateY(ry) * rotateX(rx) * rotateZ(rz), scale
+    trs(out, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      const cy = Math.cos(ry), syr = Math.sin(ry);
+      const cx = Math.cos(rx), sxr = Math.sin(rx);
+      const cz = Math.cos(rz), szr = Math.sin(rz);
+      const r00 = cy * cz + syr * sxr * szr;
+      const r01 = cz * syr * sxr - cy * szr;
+      const r02 = cx * syr;
+      const r10 = cx * szr;
+      const r11 = cx * cz;
+      const r12 = -sxr;
+      const r20 = cy * sxr * szr - syr * cz;
+      const r21 = syr * szr + cy * sxr * cz;
+      const r22 = cx * cy;
+      out[0] = r00 * sx; out[1] = r10 * sx; out[2] = r20 * sx; out[3] = 0;
+      out[4] = r01 * sy; out[5] = r11 * sy; out[6] = r21 * sy; out[7] = 0;
+      out[8] = r02 * sz; out[9] = r12 * sz; out[10] = r22 * sz; out[11] = 0;
+      out[12] = tx; out[13] = ty; out[14] = tz; out[15] = 1;
+      return out;
+    },
+    normalMat3(out, m) {
+      const a00=m[0],a01=m[1],a02=m[2],a10=m[4],a11=m[5],a12=m[6],a20=m[8],a21=m[9],a22=m[10];
+      const b01 = a22*a11 - a12*a21, b11 = -a22*a10 + a12*a20, b21 = a21*a10 - a11*a20;
+      let det = a00*b01 + a01*b11 + a02*b21;
+      if (Math.abs(det) < 1e-8) { out[0]=1;out[1]=0;out[2]=0;out[3]=0;out[4]=1;out[5]=0;out[6]=0;out[7]=0;out[8]=1; return out; }
+      det = 1.0 / det;
+      out[0] = b01*det; out[1] = b11*det; out[2] = b21*det;
+      out[3] = (-a22*a01 + a02*a21)*det; out[4] = (a22*a00 - a02*a20)*det; out[5] = (-a21*a00 + a01*a20)*det;
+      out[6] = (a12*a01 - a02*a11)*det;  out[7] = (-a12*a00 + a02*a10)*det; out[8] = (a11*a00 - a01*a10)*det;
+      return out;
+    },
+    invert(out, a) {
+      const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+      const a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10, b03=a01*a12-a02*a11;
+      const b04=a01*a13-a03*a11, b05=a02*a13-a03*a12, b06=a20*a31-a21*a30, b07=a20*a32-a22*a30;
+      const b08=a20*a33-a23*a30, b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+      let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+      if (!det) return null;
+      det = 1 / det;
+      out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+      out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+      out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+      out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+      out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+      out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+      out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+      out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+      return out;
+    },
+  };
+
+  // WebGL Init (WebGL2 preferred for crisp PCF shadow maps, clean WebGL1 fallback)
+  let mainProg = null, skyProg = null, shadowProg = null;
+  let shadowFBO = null, shadowTex = null, shadowSupported = false;
+  const SHADOW_RES = 2048;
+
+  const GL_LOC = {};
+  const mProj = M4.create(), mView = M4.create(), mVP = M4.create(), mInvVP = M4.create();
+  const mLightProj = M4.create(), mLightView = M4.create(), mLightVP = M4.create();
+  const mModel = M4.create(), mNorm = new Float32Array(9), mTmp = M4.create();
+  const camEye = { x: 0, y: 12, z: 22 };
+  const LIGHT_DIR = (() => {
+    const x = 0.46, y = 0.80, z = 0.38, l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  })();
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('Shader error:', gl.getShaderInfoLog(sh));
+      throw new Error('Shader compile failed');
+    }
+    return sh;
+  }
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error('Program link error:', gl.getProgramInfoLog(p));
+      throw new Error('Program link failed');
+    }
+    return p;
+  }
+
+  function initWebGL() {
+    const opts = { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false };
+    gl = canvas.getContext('webgl2', opts);
+    if (gl) { isWebGL2 = true; }
+    else { gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts); isWebGL2 = false; }
+    if (!gl) {
+      addToast('WebGL is unavailable in this browser.');
+      return false;
+    }
+
+    const mainVS = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      attribute vec2 aUV;
+      uniform mat4 uVP;
+      uniform mat4 uModel;
+      uniform mat3 uNormMat;
+      uniform mat4 uLightVP;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUV;
+      varying vec4 vLightPos;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = normalize(uNormMat * aNorm);
+        vUV = aUV;
+        vLightPos = uLightVP * wp;
+        gl_Position = uVP * wp;
+      }
+    `;
+    const mainFS = `
+      precision highp float;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUV;
+      varying vec4 vLightPos;
+      uniform vec4 uColor;
+      uniform vec3 uEmissive;
+      uniform float uSpec;
+      uniform float uShininess;
+      uniform float uUnlit;
+      uniform float uTexMode;
+      uniform vec2 uUVOffset;
+      uniform vec3 uLightDir;
+      uniform vec3 uCamPos;
+      uniform vec3 uFogColor;
+      uniform float uFogStart;
+      uniform float uFogEnd;
+      uniform float uUseShadow;
+      uniform float uStrongGrid;
+      uniform float uTime;
+      uniform sampler2D uShadowMap;
+
+      float getShadow(vec3 N) {
+        if (uUseShadow < 0.5) return 1.0;
+        vec3 proj = vLightPos.xyz / vLightPos.w * 0.5 + 0.5;
+        if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
+        float bias = max(0.0042 * (1.0 - dot(N, uLightDir)), 0.0014);
+        float texel = 1.0 / ${SHADOW_RES}.0;
+        float s = 0.0;
+        for (int dx = -1; dx <= 1; dx++) {
+          for (int dy = -1; dy <= 1; dy++) {
+            float d = texture2D(uShadowMap, proj.xy + vec2(float(dx), float(dy)) * texel * 1.15).r;
+            s += (proj.z - bias <= d) ? 1.0 : 0.0;
+          }
+        }
+        return s / 9.0;
+      }
+
+      void main() {
+        vec3 base = uColor.rgb;
+        float alpha = uColor.a;
+
+        if (uTexMode > 0.5 && uTexMode < 1.5) {
+          // 1: Animated glossy conveyor track with crisp chevrons!
+          float u = vUV.x;
+          float v = fract(vUV.y - uUVOffset.y);
+          float edge = smoothstep(0.0, 0.09, u) * smoothstep(1.0, 0.91, u);
+          base = mix(vec3(0.11, 0.14, 0.20), base, edge);
+          float center = abs(u - 0.5) * 2.0; // 0 middle -> 1 edge
+          float cv = fract(v * 2.0 - center * 0.62);
+          float stripe = smoothstep(0.14, 0.05, abs(cv - 0.5)) * smoothstep(0.84, 0.68, center);
+          base = mix(base, uEmissive + vec3(0.32, 0.42, 0.56), stripe * 0.85);
+          // Subtle rib wear lines
+          base += sin(v * 37.7) * 0.012;
+        } else if (uTexMode > 1.5 && uTexMode < 2.5) {
+          // 2: Terracotta factory deck with crisp tile grid & sector dividers
+          float gx = abs(fract(vWorldPos.x + 0.5) - 0.5);
+          float gz = abs(fract(vWorldPos.z + 0.5) - 0.5);
+          float checker = mod(floor(vWorldPos.x) + floor(vWorldPos.z), 2.0);
+          base += (checker - 0.5) * 0.025;
+          float line = max(smoothstep(0.465, 0.492, gx), smoothstep(0.465, 0.492, gz));
+          vec3 lineCol = mix(vec3(0.62, 0.46, 0.37), vec3(0.98, 0.93, 0.88), uStrongGrid);
+          base = mix(base, lineCol, line * (0.28 + uStrongGrid * 0.34));
+          // Sector divider white dashed seams (x=13, z=8)
+          float sx = smoothstep(0.075, 0.025, abs(vWorldPos.x - 13.0)) * step(0.42, fract(vWorldPos.z * 0.9));
+          float sz = smoothstep(0.075, 0.025, abs(vWorldPos.z - 8.0)) * step(0.42, fract(vWorldPos.x * 0.9));
+          base = mix(base, vec3(1.0, 0.98, 0.96), max(sx, sz) * 0.72);
+        } else if (uTexMode > 2.5 && uTexMode < 3.5) {
+          // 3: Front asphalt road with crisp dashed white lane centerline
+          float dash = step(0.48, fract(vWorldPos.x * 0.38));
+          float line = smoothstep(0.09, 0.04, abs(vWorldPos.z - 21.45)) * dash;
+          base = mix(base, vec3(0.94, 0.97, 1.0), line * 0.82);
+        } else if (uTexMode > 3.5 && uTexMode < 4.5) {
+          // 4: Side asphalt road with dashed lane centerline
+          float dash = step(0.48, fract(vWorldPos.z * 0.38));
+          float line = smoothstep(0.09, 0.04, abs(vWorldPos.x + 1.62)) * dash;
+          base = mix(base, vec3(0.94, 0.97, 1.0), line * 0.82);
+        } else if (uTexMode > 4.5 && uTexMode < 5.5) {
+          // 5: Striped Loading Bay hazard zone
+          float border = max(smoothstep(0.44, 0.49, abs(vUV.x - 0.5)), smoothstep(0.40, 0.49, abs(vUV.y - 0.5)));
+          float diag = step(0.56, fract((vWorldPos.x + vWorldPos.z * 0.65) * 1.15));
+          base = mix(base, vec3(0.92, 0.96, 1.0), diag * 0.48);
+          base = mix(base, vec3(0.96, 0.98, 1.0), border * 0.85);
+        } else if (uTexMode > 5.5 && uTexMode < 6.5) {
+          // 6: Outer snow plain with soft drifted ripples
+          float wave = sin(vWorldPos.x * 0.22 + sin(vWorldPos.z * 0.19)) * cos(vWorldPos.z * 0.2);
+          base += wave * 0.025;
+        }
+
+        vec3 col;
+        if (uUnlit > 0.5) {
+          col = base + uEmissive;
+        } else {
+          vec3 N = normalize(vNorm);
+          vec3 L = normalize(uLightDir);
+          vec3 V = normalize(uCamPos - vWorldPos);
+          float ndl = max(dot(N, L), 0.0);
+          float shadow = getShadow(N);
+          // Soft hemisphere arctic fill (warm sun + bright blue sky + cool snow bounce)
+          float hemi = N.y * 0.5 + 0.5;
+          vec3 ambient = mix(vec3(0.38, 0.46, 0.58), vec3(0.56, 0.64, 0.75), hemi);
+          vec3 sun = vec3(0.54, 0.52, 0.47) * ndl * (0.36 + 0.64 * shadow);
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), uShininess) * uSpec * (0.35 + 0.65 * shadow);
+          float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.16;
+          col = base * (ambient + sun) + vec3(1.0, 0.99, 0.96) * spec + vec3(0.74, 0.90, 1.0) * rim + uEmissive;
+        }
+
+        // Smooth arctic horizon fog
+        float dist = length(uCamPos - vWorldPos);
+        float fogF = clamp((dist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
+        col = mix(col, uFogColor, fogF * fogF);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `;
+
+    const skyVS = `
+      attribute vec2 aPos;
+      varying float vY;
+      void main() {
+        vY = aPos.y * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.9999, 1.0);
+      }
+    `;
+    const skyFS = `
+      precision mediump float;
+      varying float vY;
+      void main() {
+        vec3 bot = vec3(0.79, 0.87, 0.95);
+        vec3 mid = vec3(0.69, 0.81, 0.93);
+        vec3 top = vec3(0.52, 0.70, 0.89);
+        vec3 c = vY < 0.55 ? mix(bot, mid, vY / 0.55) : mix(mid, top, (vY - 0.55) / 0.45);
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `;
+
+    mainProg = createProgram(mainVS, mainFS);
+    skyProg = createProgram(skyVS, skyFS);
+
+    for (const u of ['uVP','uModel','uNormMat','uLightVP','uColor','uEmissive','uSpec','uShininess','uUnlit','uTexMode','uUVOffset','uLightDir','uCamPos','uFogColor','uFogStart','uFogEnd','uUseShadow','uStrongGrid','uTime','uShadowMap']) {
+      GL_LOC[u] = gl.getUniformLocation(mainProg, u);
+    }
+    GL_LOC.aPos = gl.getAttribLocation(mainProg, 'aPos');
+    GL_LOC.aNorm = gl.getAttribLocation(mainProg, 'aNorm');
+    GL_LOC.aUV = gl.getAttribLocation(mainProg, 'aUV');
+    GL_LOC.skyPos = gl.getAttribLocation(skyProg, 'aPos');
+
+    // WebGL2 Shadow Map Setup
+    if (isWebGL2) {
+      try {
+        const shVS = `
+          attribute vec3 aPos;
+          uniform mat4 uLightVP;
+          uniform mat4 uModel;
+          void main() { gl_Position = uLightVP * uModel * vec4(aPos, 1.0); }
+        `;
+        const shFS = `precision mediump float; void main() {}`;
+        shadowProg = createProgram(shVS, shFS);
+        GL_LOC.shPos = gl.getAttribLocation(shadowProg, 'aPos');
+        GL_LOC.shLightVP = gl.getUniformLocation(shadowProg, 'uLightVP');
+        GL_LOC.shModel = gl.getUniformLocation(shadowProg, 'uModel');
+
+        shadowTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT16, SHADOW_RES, SHADOW_RES, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_SHORT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        shadowFBO = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+          shadowSupported = true;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      } catch (err) {
+        shadowSupported = false;
+      }
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+
+    // Light orthographic frustum centered on map
+    M4.ortho(mLightProj, -22, 22, -18, 18, 2, 62);
+    M4.lookAt(mLightView, 13 + LIGHT_DIR[0] * 30, LIGHT_DIR[1] * 30, 10 + LIGHT_DIR[2] * 30, 13, 0, 10, 0, 1, 0);
+    M4.mul(mLightVP, mLightProj, mLightView);
+
+    buildAllMeshes();
+    return true;
+  }
+
+  // =========================================================================
+  // PROCEDURAL 3D GEOMETRY BUILDERS (Guaranteed Outward Winding!)
+  // =========================================================================
+  function createMeshBuilder() {
+    const pos = [], norm = [], uv = [], idx = [];
+    const pushV = (p, n, u = 0, v = 0) => {
+      pos.push(p[0], p[1], p[2]);
+      norm.push(n[0], n[1], n[2]);
+      uv.push(u, v);
+      return (pos.length / 3) - 1;
+    };
+    const addTri = (a, b, c, n, ua=[0,0], ub=[1,0], uc=[0,1]) => {
+      // Auto-verify outward winding against desired normal
+      const ex1 = b[0]-a[0], ey1 = b[1]-a[1], ez1 = b[2]-a[2];
+      const ex2 = c[0]-a[0], ey2 = c[1]-a[1], ez2 = c[2]-a[2];
+      const cx = ey1*ez2 - ez1*ey2, cy = ez1*ex2 - ex1*ez2, cz = ex1*ey2 - ey1*ex2;
+      let fn = n;
+      if (!fn) {
+        const l = Math.hypot(cx, cy, cz) || 1;
+        fn = [cx/l, cy/l, cz/l];
+      }
+      const ia = pushV(a, fn, ua[0], ua[1]);
+      if (cx*fn[0] + cy*fn[1] + cz*fn[2] >= 0) {
+        const ib = pushV(b, fn, ub[0], ub[1]), ic = pushV(c, fn, uc[0], uc[1]);
+        idx.push(ia, ib, ic);
+      } else {
+        const ic = pushV(c, fn, uc[0], uc[1]), ib = pushV(b, fn, ub[0], ub[1]);
+        idx.push(ia, ic, ib);
+      }
+    };
+    const addQuad = (a, b, c, d, n, u0=0, v0=0, u1=1, v1=1) => {
+      addTri(a, b, c, n, [u0, v0], [u1, v0], [u1, v1]);
+      addTri(a, c, d, n, [u0, v0], [u1, v1], [u0, v1]);
+    };
+    const upload = () => {
+      const vboPos = gl.createBuffer(), vboNorm = gl.createBuffer(), vboUV = gl.createBuffer(), ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboPos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboUV); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+      return { vboPos, vboNorm, vboUV, ibo, count: idx.length };
+    };
+    return { pos, norm, uv, idx, pushV, addTri, addQuad, upload };
+  }
+
+  function geoBox(w = 1, h = 1, d = 1) {
+    const mb = createMeshBuilder();
+    const x = w/2, y = h/2, z = d/2;
+    mb.addQuad([-x,-y, z],[ x,-y, z],[ x, y, z],[-x, y, z],[0,0,1]);
+    mb.addQuad([ x,-y,-z],[-x,-y,-z],[-x, y,-z],[ x, y,-z],[0,0,-1]);
+    mb.addQuad([-x, y, z],[ x, y, z],[ x, y,-z],[-x, y,-z],[0,1,0]);
+    mb.addQuad([-x,-y,-z],[ x,-y,-z],[ x,-y, z],[-x,-y, z],[0,-1,0]);
+    mb.addQuad([ x,-y, z],[ x,-y,-z],[ x, y,-z],[ x, y, z],[1,0,0]);
+    mb.addQuad([-x,-y,-z],[-x,-y, z],[-x, y, z],[-x, y,-z],[-1,0,0]);
+    return mb.upload();
+  }
+
+  // Beveled toy-3D box (centered at origin)
+  function geoChamferBox(w = 1, h = 1, d = 1, b = 0.06) {
+    const mb = createMeshBuilder();
+    const hx = w/2, hy = h/2, hz = d/2;
+    const b1 = Math.min(b, hx*0.4, hy*0.4, hz*0.4);
+    const ix = hx - b1, iy = hy - b1, iz = hz - b1;
+    // 6 main faces
+    mb.addQuad([-ix,-iy, hz],[ ix,-iy, hz],[ ix, iy, hz],[-ix, iy, hz],[0,0,1]);
+    mb.addQuad([ ix,-iy,-hz],[-ix,-iy,-hz],[-ix, iy,-hz],[ ix, iy,-hz],[0,0,-1]);
+    mb.addQuad([-ix, hy, iz],[ ix, hy, iz],[ ix, hy,-iz],[-ix, hy,-iz],[0,1,0]);
+    mb.addQuad([-ix,-hy,-iz],[ ix,-hy,-iz],[ ix,-hy, iz],[-ix,-hy, iz],[0,-1,0]);
+    mb.addQuad([ hx,-iy, iz],[ hx,-iy,-iz],[ hx, iy,-iz],[ hx, iy, iz],[1,0,0]);
+    mb.addQuad([-hx,-iy,-iz],[-hx,-iy, iz],[-hx, iy, iz],[-hx, iy,-iz],[-1,0,0]);
+    // 12 edge bevels
+    const s2 = 0.7071;
+    mb.addQuad([-ix, iy, hz],[ ix, iy, hz],[ ix, hy, iz],[-ix, hy, iz],[0, s2, s2]);
+    mb.addQuad([ ix, iy,-hz],[-ix, iy,-hz],[-ix, hy,-iz],[ ix, hy,-iz],[0, s2,-s2]);
+    mb.addQuad([-ix,-hy, iz],[ ix,-hy, iz],[ ix,-iy, hz],[-ix,-iy, hz],[0,-s2, s2]);
+    mb.addQuad([ ix,-hy,-iz],[-ix,-hy,-iz],[-ix,-iy,-hz],[ ix,-iy,-hz],[0,-s2,-s2]);
+    mb.addQuad([ ix,-iy, hz],[ hx,-iy, iz],[ hx, iy, iz],[ ix, iy, hz],[ s2,0, s2]);
+    mb.addQuad([ hx,-iy,-iz],[ ix,-iy,-hz],[ ix, iy,-hz],[ hx, iy,-iz],[ s2,0,-s2]);
+    mb.addQuad([-hx,-iy, iz],[-ix,-iy, hz],[-ix, iy, hz],[-hx, iy, iz],[-s2,0, s2]);
+    mb.addQuad([-ix,-iy,-hz],[-hx,-iy,-iz],[-hx, iy,-iz],[-ix, iy,-hz],[-s2,0,-s2]);
+    mb.addQuad([ ix, hy, iz],[ hx, iy, iz],[ hx, iy,-iz],[ ix, hy,-iz],[ s2, s2,0]);
+    mb.addQuad([-hx, iy, iz],[-ix, hy, iz],[-ix, hy,-iz],[-hx, iy,-iz],[-s2, s2,0]);
+    mb.addQuad([ hx,-iy, iz],[ ix,-hy, iz],[ ix,-hy,-iz],[ hx,-iy,-iz],[ s2,-s2,0]);
+    mb.addQuad([-ix,-hy, iz],[-hx,-iy, iz],[-hx,-iy,-iz],[-ix,-hy,-iz],[-s2,-s2,0]);
+    // 8 corner triangles
+    const s3 = 0.57735;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      mb.addTri([sx*hx, sy*iy, sz*iz], [sx*ix, sy*hy, sz*iz], [sx*ix, sy*iy, sz*hz], [sx*s3, sy*s3, sz*s3]);
+    }
+    return mb.upload();
+  }
+
+  function geoCylinder(rTop = 0.5, rBot = 0.5, h = 1, segs = 16, flat = false) {
+    const mb = createMeshBuilder();
+    const hy = h / 2;
+    const slope = (rBot - rTop) / h;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const b0 = [c0*rBot, -hy, s0*rBot], b1 = [c1*rBot, -hy, s1*rBot];
+      const t0 = [c0*rTop,  hy, s0*rTop], t1 = [c1*rTop,  hy, s1*rTop];
+      if (flat) {
+        const am = (a0 + a1) * 0.5, nx = Math.cos(am), nz = Math.sin(am);
+        const l = Math.hypot(nx, slope, nz) || 1;
+        mb.addQuad(b0, b1, t1, t0, [nx/l, slope/l, nz/l], i/segs, 0, (i+1)/segs, 1);
+      } else {
+        const l0 = Math.hypot(c0, slope, s0) || 1, l1 = Math.hypot(c1, slope, s1) || 1;
+        const n0 = [c0/l0, slope/l0, s0/l0], n1 = [c1/l1, slope/l1, s1/l1];
+        const i0 = mb.pushV(b0, n0, i/segs, 0), i1 = mb.pushV(b1, n1, (i+1)/segs, 0);
+        const i2 = mb.pushV(t1, n1, (i+1)/segs, 1), i3 = mb.pushV(t0, n0, i/segs, 1);
+        mb.idx.push(i0, i2, i1, i0, i3, i2);
+      }
+      if (rTop > 1e-4) mb.addTri([0, hy, 0], t0, t1, [0, 1, 0]);
+      if (rBot > 1e-4) mb.addTri([0, -hy, 0], b1, b0, [0, -1, 0]);
+    }
+    return mb.upload();
+  }
+
+  function geoTube(rOut = 0.5, rIn = 0.36, h = 1, segs = 22) {
+    const mb = createMeshBuilder();
+    const hy = h / 2;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const bo0=[c0*rOut,-hy,s0*rOut], bo1=[c1*rOut,-hy,s1*rOut], to0=[c0*rOut,hy,s0*rOut], to1=[c1*rOut,hy,s1*rOut];
+      const bi0=[c0*rIn,-hy,s0*rIn],  bi1=[c1*rIn,-hy,s1*rIn],  ti0=[c0*rIn,hy,s0*rIn],  ti1=[c1*rIn,hy,s1*rIn];
+      const am = (a0 + a1) * 0.5, nx = Math.cos(am), nz = Math.sin(am);
+      mb.addQuad(bo0, bo1, to1, to0, [nx, 0, nz]);
+      mb.addQuad(bi1, bi0, ti0, ti1, [-nx, 0, -nz]);
+      mb.addQuad(to0, to1, ti1, ti0, [0, 1, 0]);
+      mb.addQuad(bi0, bi1, bo1, bo0, [0, -1, 0]);
+    }
+    return mb.upload();
+  }
+
+  function geoTorus(R = 0.4, r = 0.08, major = 20, minor = 10) {
+    const mb = createMeshBuilder();
+    for (let i = 0; i < major; i++) {
+      const u0 = (i / major) * Math.PI * 2, u1 = ((i + 1) / major) * Math.PI * 2;
+      for (let j = 0; j < minor; j++) {
+        const v0 = (j / minor) * Math.PI * 2, v1 = ((j + 1) / minor) * Math.PI * 2;
+        const pt = (u, v) => {
+          const cv = Math.cos(v), sv = Math.sin(v), cu = Math.cos(u), su = Math.sin(u);
+          return [(R + r*cv)*cu, r*sv, (R + r*cv)*su];
+        };
+        const nm = (u, v) => {
+          const cv = Math.cos(v), sv = Math.sin(v);
+          return [cv*Math.cos(u), sv, cv*Math.sin(u)];
+        };
+        const a=pt(u0,v0), b=pt(u1,v0), c=pt(u1,v1), d=pt(u0,v1);
+        const ia = mb.pushV(a, nm(u0,v0), i/major, j/minor);
+        const ib = mb.pushV(b, nm(u1,v0), (i+1)/major, j/minor);
+        const ic = mb.pushV(c, nm(u1,v1), (i+1)/major, (j+1)/minor);
+        const id = mb.pushV(d, nm(u0,v1), i/major, (j+1)/minor);
+        mb.idx.push(ia, ic, ib, ia, id, ic);
+      }
+    }
+    return mb.upload();
+  }
+
+  function geoSphere(r = 0.5, lat = 10, lon = 14) {
+    const mb = createMeshBuilder();
+    for (let i = 0; i < lat; i++) {
+      const p0 = (i / lat) * Math.PI, p1 = ((i + 1) / lat) * Math.PI;
+      for (let j = 0; j < lon; j++) {
+        const t0 = (j / lon) * Math.PI * 2, t1 = ((j + 1) / lon) * Math.PI * 2;
+        const pt = (p, t) => [Math.sin(p)*Math.cos(t)*r, Math.cos(p)*r, Math.sin(p)*Math.sin(t)*r];
+        const nm = (p, t) => [Math.sin(p)*Math.cos(t), Math.cos(p), Math.sin(p)*Math.sin(t)];
+        const a=pt(p0,t0), b=pt(p1,t0), c=pt(p1,t1), d=pt(p0,t1);
+        const ia=mb.pushV(a,nm(p0,t0),0,0), ib=mb.pushV(b,nm(p1,t0),0,0), ic=mb.pushV(c,nm(p1,t1),0,0), id=mb.pushV(d,nm(p0,t1),0,0);
+        if (i !== 0) mb.idx.push(ia, ic, ib);
+        if (i !== lat - 1) mb.idx.push(ia, id, ic);
+      }
+    }
+    return mb.upload();
+  }
+
+  function geoOctahedron(r = 0.5, hs = 1.0) {
+    const mb = createMeshBuilder();
+    const top = [0, r*hs, 0], bot = [0, -r*hs, 0];
+    const ring = [[r,0,0],[0,0,r],[-r,0,0],[0,0,-r]];
+    for (let i = 0; i < 4; i++) {
+      const a = ring[i], b = ring[(i + 1) & 3];
+      mb.addTri(top, b, a, null);
+      mb.addTri(bot, a, b, null);
+    }
+    return mb.upload();
+  }
+
+  function geoPlane(w = 1, d = 1) {
+    const mb = createMeshBuilder();
+    const x = w/2, z = d/2;
+    mb.addQuad([-x,0,z],[x,0,z],[x,0,-z],[-x,0,-z],[0,1,0], 0,0,1,1);
+    return mb.upload();
+  }
+
+  // True 3D Curved Conveyor Belt Segment Meshes (cached per inDir/outDir!)
+  function buildBeltSegmentMeshes(inDir, outDir) {
+    const ep = (dir) => ({ x: DIRS[dir].dc * 0.5, z: DIRS[dir].dr * 0.5 });
+    const p0 = ep(inDir), p1 = { x: 0, z: 0 }, p2 = ep(outDir);
+    const straight = (inDir === ((outDir + 2) & 3));
+    const segs = straight ? 2 : 12;
+    const trackMB = createMeshBuilder();
+    const railMB = createMeshBuilder();
+    const baseMB = createMeshBuilder();
+
+    const tw = 0.27;   // track half-width
+    const rw = 0.085;  // rail width
+    const yBase = 0.09, yTrack = 0.145, yRail = 0.225;
+
+    const sample = (t) => {
+      const u = 1 - t;
+      const x = u*u*p0.x + 2*u*t*p1.x + t*t*p2.x;
+      const z = u*u*p0.z + 2*u*t*p1.z + t*t*p2.z;
+      let tx = 2*u*(p1.x-p0.x) + 2*t*(p2.x-p1.x);
+      let tz = 2*u*(p1.z-p0.z) + 2*t*(p2.z-p1.z);
+      const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      return { x, z, tx, tz, nx: -tz, nz: tx };
+    };
+    const pts = [];
+    for (let i = 0; i <= segs; i++) pts.push(sample(i / segs));
+
+    for (let i = 0; i < segs; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const v0 = i / segs, v1 = (i + 1) / segs;
+      const pt = (s, side, y) => [s.x + s.nx * side, y, s.z + s.nz * side];
+
+      // Moving dark rubber track surface
+      trackMB.addQuad(pt(a, -tw, yTrack), pt(a, tw, yTrack), pt(b, tw, yTrack), pt(b, -tw, yTrack), [0, 1, 0], 0, v0, 1, v1);
+      // Dark chassis underside
+      baseMB.addQuad(pt(a, -(tw+rw), yBase), pt(b, -(tw+rw), yBase), pt(b, tw+rw, yBase), pt(a, tw+rw, yBase), [0, -1, 0]);
+      // Left & Right raised glossy side rails
+      for (const sgn of [-1, 1]) {
+        const inner = sgn * tw, outer = sgn * (tw + rw);
+        const lo = sgn < 0 ? outer : inner, hi = sgn < 0 ? inner : outer;
+        const nOut = [sgn * (a.nx + b.nx) * 0.5, 0, sgn * (a.nz + b.nz) * 0.5];
+        const nl = Math.hypot(nOut[0], nOut[2]) || 1; nOut[0] /= nl; nOut[2] /= nl;
+        // top
+        railMB.addQuad(pt(a, lo, yRail), pt(a, hi, yRail), pt(b, hi, yRail), pt(b, lo, yRail), [0, 1, 0]);
+        // outer wall
+        railMB.addQuad(pt(a, outer, yBase), pt(b, outer, yBase), pt(b, outer, yRail), pt(a, outer, yRail), nOut);
+        // inner wall
+        railMB.addQuad(pt(b, inner, yTrack), pt(a, inner, yTrack), pt(a, inner, yRail), pt(b, inner, yRail), [-nOut[0], 0, -nOut[2]]);
+      }
+    }
+    // End skirt caps slightly clean
+    for (const [s, f] of [[pts[0], -1], [pts[segs], 1]]) {
+      const n = [s.tx * f, 0, s.tz * f];
+      baseMB.addQuad([s.x - s.nx*(tw+rw), yBase, s.z - s.nz*(tw+rw)], [s.x + s.nx*(tw+rw), yBase, s.z + s.nz*(tw+rw)], [s.x + s.nx*(tw+rw), yTrack, s.z + s.nz*(tw+rw)], [s.x - s.nx*(tw+rw), yTrack, s.z - s.nz*(tw+rw)], n);
+    }
+    return { track: trackMB.upload(), rails: railMB.upload(), base: baseMB.upload() };
+  }
+
+  let MESH = {};
+  const beltMeshCache = new Map();
+  function getBeltMesh(inDir, outDir) {
+    const key = (inDir << 2) | outDir;
+    let m = beltMeshCache.get(key);
+    if (!m) { m = buildBeltSegmentMeshes(inDir, outDir); beltMeshCache.set(key, m); }
+    return m;
+  }
+
+  function buildAllMeshes() {
+    MESH = {
+      box: geoBox(1, 1, 1),
+      cbox: geoChamferBox(1, 1, 1, 0.08),
+      cboxSoft: geoChamferBox(1, 1, 1, 0.14),
+      cyl: geoCylinder(0.5, 0.5, 1, 18, false),
+      cylLow: geoCylinder(0.5, 0.5, 1, 12, false),
+      hex: geoCylinder(0.5, 0.5, 1, 6, true),
+      cone: geoCylinder(0.0, 0.5, 1, 10, true),
+      coneSmooth: geoCylinder(0.0, 0.5, 1, 18, false),
+      frustum: geoCylinder(0.32, 0.5, 1, 12, true),
+      tube: geoTube(0.5, 0.36, 1, 22),
+      torus: geoTorus(0.42, 0.085, 22, 10),
+      torusThin: geoTorus(0.45, 0.055, 24, 8),
+      sphere: geoSphere(0.5, 10, 14),
+      octa: geoOctahedron(0.5, 1.35),
+      plane: geoPlane(1, 1),
+      skyQuad: (() => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        return b;
+      })(),
+    };
+  }
+
+  // Draw Call Helper
+  let inShadowPass = false;
+  function bindMesh(m) {
+    if (inShadowPass) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vboPos);
+      gl.vertexAttribPointer(GL_LOC.shPos, 3, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(GL_LOC.shPos);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+      return;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vboPos);
+    gl.vertexAttribPointer(GL_LOC.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(GL_LOC.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vboNorm);
+    gl.vertexAttribPointer(GL_LOC.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(GL_LOC.aNorm);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.vboUV);
+    gl.vertexAttribPointer(GL_LOC.aUV, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(GL_LOC.aUV);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+  }
+
+  let curAlpha = 1.0, ghostMode = false;
+  function drawM(mesh, tx, ty, tz, sx, sy, sz, color, opts = {}) {
+    if (!mesh || !gl) return;
+    const rx = opts.rx || 0, ry = opts.ry || 0, rz = opts.rz || 0;
+    const alpha = (opts.alpha ?? 1.0) * curAlpha;
+    if (inShadowPass && alpha < 0.92) return;
+    M4.trs(mModel, tx, ty, tz, rx, ry, rz, sx, sy, sz);
+    bindMesh(mesh);
+    if (inShadowPass) {
+      gl.uniformMatrix4fv(GL_LOC.shModel, false, mModel);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      return;
+    }
+    M4.normalMat3(mNorm, mModel);
+    const c = rgb(color);
+    const em = opts.emissive ? rgb(opts.emissive) : [0, 0, 0];
+    gl.uniformMatrix4fv(GL_LOC.uModel, false, mModel);
+    gl.uniformMatrix3fv(GL_LOC.uNormMat, false, mNorm);
+    gl.uniform4f(GL_LOC.uColor, c[0], c[1], c[2], alpha);
+    gl.uniform3f(GL_LOC.uEmissive, em[0] * (opts.emStr ?? 1), em[1] * (opts.emStr ?? 1), em[2] * (opts.emStr ?? 1));
+    gl.uniform1f(GL_LOC.uSpec, opts.spec ?? 0.36);
+    gl.uniform1f(GL_LOC.uShininess, opts.shine ?? 28.0);
+    gl.uniform1f(GL_LOC.uUnlit, opts.unlit ? 1.0 : 0.0);
+    gl.uniform1f(GL_LOC.uTexMode, opts.texMode ?? 0.0);
+    gl.uniform2f(GL_LOC.uUVOffset, opts.uvX ?? 0.0, opts.uvY ?? 0.0);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  // Local transform helper for articulated/rotated machines & trucks!
+  function makeGroup(gx, gy, gz, gYaw = 0, gScale = 1) {
+    const cy = Math.cos(gYaw), sy = Math.sin(gYaw);
+    return (mesh, lx, ly, lz, sx, sy2, sz, color, opts = {}) => {
+      const wx = gx + (lx * cy + lz * sy) * gScale;
+      const wy = gy + ly * gScale;
+      const wz = gz + (-lx * sy + lz * cy) * gScale;
+      drawM(mesh, wx, wy, wz, sx * gScale, sy2 * gScale, sz * gScale, color, {
+        ...opts,
+        ry: gYaw + (opts.ry || 0),
+      });
+    };
+  }
+
+  // =========================================================================
+  // 3D CAMERA PROJECTION & RAYCASTING
+  // =========================================================================
+  function updateCameraMatrices() {
+    const cp = Math.cos(state.camPitch), sp = Math.sin(state.camPitch);
+    camEye.x = state.camTargetX + Math.sin(state.camYaw) * cp * state.camDist;
+    camEye.y = sp * state.camDist;
+    camEye.z = state.camTargetZ + Math.cos(state.camYaw) * cp * state.camDist;
+    M4.perspective(mProj, 0.56, Math.max(0.2, vw / Math.max(1, vh)), 0.5, 160);
+    M4.lookAt(mView, camEye.x, camEye.y, camEye.z, state.camTargetX, 0.25, state.camTargetZ, 0, 1, 0);
+    M4.mul(mVP, mProj, mView);
+    M4.invert(mInvVP, mVP);
+  }
+
+  function projectToScreen(wx, wy, wz) {
+    const x = mVP[0]*wx + mVP[4]*wy + mVP[8]*wz + mVP[12];
+    const y = mVP[1]*wx + mVP[5]*wy + mVP[9]*wz + mVP[13];
+    const z = mVP[2]*wx + mVP[6]*wy + mVP[10]*wz + mVP[14];
+    const w = mVP[3]*wx + mVP[7]*wy + mVP[11]*wz + mVP[15];
+    if (w <= 0.05) return { x: -9999, y: -9999, visible: false, depth: 9999 };
+    return {
+      x: (x / w * 0.5 + 0.5) * vw,
+      y: (0.5 - y / w * 0.5) * vh,
+      visible: z / w >= -1 && z / w <= 1,
+      depth: w,
+    };
+  }
+
+  function unprojectNDC(nx, ny, nz) {
+    const x = mInvVP[0]*nx + mInvVP[4]*ny + mInvVP[8]*nz + mInvVP[12];
+    const y = mInvVP[1]*nx + mInvVP[5]*ny + mInvVP[9]*nz + mInvVP[13];
+    const z = mInvVP[2]*nx + mInvVP[6]*ny + mInvVP[10]*nz + mInvVP[14];
+    const w = mInvVP[3]*nx + mInvVP[7]*ny + mInvVP[11]*nz + mInvVP[15] || 1;
+    return [x / w, y / w, z / w];
+  }
+
+  function screenToRay(sx, sy) {
+    const nx = (sx / vw) * 2 - 1;
+    const ny = 1 - (sy / vh) * 2;
+    const pNear = unprojectNDC(nx, ny, -1);
+    const pFar = unprojectNDC(nx, ny, 1);
+    let dx = pFar[0]-pNear[0], dy = pFar[1]-pNear[1], dz = pFar[2]-pNear[2];
+    const l = Math.hypot(dx, dy, dz) || 1;
+    return { ox: pNear[0], oy: pNear[1], oz: pNear[2], dx: dx/l, dy: dy/l, dz: dz/l };
+  }
+
+  function rayPlaneHit(ray, planeY = 0) {
+    if (Math.abs(ray.dy) < 1e-4) return null;
+    const t = (planeY - ray.oy) / ray.dy;
+    if (t <= 0 || t > 140) return null;
+    const x = ray.ox + ray.dx * t;
+    const z = ray.oz + ray.dz * t;
+    return { x, z, col: Math.floor(x), row: Math.floor(z), t };
+  }
+
+  function rayAABB(ray, minX, minY, minZ, maxX, maxY, maxZ) {
+    let tmin = -1e9, tmax = 1e9;
+    const slab = (o, d, lo, hi) => {
+      if (Math.abs(d) < 1e-6) return o >= lo && o <= hi;
+      let t1 = (lo - o) / d, t2 = (hi - o) / d;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      return tmin <= tmax;
+    };
+    if (!slab(ray.ox, ray.dx, minX, maxX)) return null;
+    if (!slab(ray.oy, ray.dy, minY, maxY)) return null;
+    if (!slab(ray.oz, ray.dz, minZ, maxZ)) return null;
+    return tmax >= 0 ? Math.max(0, tmin) : null;
+  }
+
+  function raySphere(ray, cx, cy, cz, r) {
+    const ocx = ray.ox - cx, ocy = ray.oy - cy, ocz = ray.oz - cz;
+    const b = ocx*ray.dx + ocy*ray.dy + ocz*ray.dz;
+    const c = ocx*ocx + ocy*ocy + ocz*ocz - r*r;
+    const disc = b*b - c;
+    if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc);
+    return t >= 0 ? t : null;
+  }
+
+  // =========================================================================
+  // 3D ITEM MODELS
+  // =========================================================================
+  function drawItem3D(type, x, y, z, scale = 1, yaw = 0) {
+    const g = makeGroup(x, y, z, yaw, scale);
     if (type === 'log') {
-      ctx.fillStyle = 'rgba(20,26,38,0.22)'; ctx.beginPath(); ctx.ellipse(1, 3, 9, 4.2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.rotate(rot);
-      const g = ctx.createLinearGradient(-8, -7, 8, 5);
-      g.addColorStop(0, '#ffae63'); g.addColorStop(0.55, '#eb7b25'); g.addColorStop(1, '#b55110');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-9, -5.5, 18, 9.5, 4); ctx.fill();
-      ctx.fillStyle = '#f7ca90'; ctx.strokeStyle = '#b55110'; ctx.lineWidth = 0.9;
-      ctx.beginPath(); ctx.ellipse(7.5, -0.7, 3.2, 4.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      g(MESH.cylLow, 0, 0.085, 0, 0.17, 0.36, 0.17, '#eb7b25', { rx: Math.PI / 2, spec: 0.25 });
+      g(MESH.cylLow, 0, 0.085, 0.175, 0.14, 0.02, 0.14, '#f7ca90', { rx: Math.PI / 2, spec: 0.1 });
+      g(MESH.cylLow, 0, 0.085, -0.175, 0.14, 0.02, 0.14, '#f7ca90', { rx: Math.PI / 2, spec: 0.1 });
     } else if (type === 'coal') {
-      ctx.fillStyle = 'rgba(10,14,28,0.32)'; ctx.beginPath(); ctx.ellipse(0, 3.5, 8, 4.2, 0, 0, Math.PI * 2); ctx.fill();
-      drawIsoCylinder(0, 2, 7.2, 3.8, 7.5, '#253159', '#10162b', '#3c4d85', 'rgba(95,122,190,0.35)');
-      ctx.fillStyle = 'rgba(170,200,255,0.4)'; ctx.beginPath(); ctx.ellipse(-2.2, -5.7, 2.7, 1.1, -0.3, 0, Math.PI * 2); ctx.fill();
+      g(MESH.hex, 0, 0.09, 0, 0.26, 0.18, 0.26, '#232e54', { spec: 0.45, shine: 32 });
+      g(MESH.hex, 0, 0.185, 0, 0.18, 0.025, 0.18, '#3f518c', { spec: 0.6 });
     } else if (type === 'ore' || type === 'copper' || type === 'quartz') {
       const m = ITEMS[type];
-      ctx.fillStyle = 'rgba(15,28,45,0.26)'; ctx.beginPath(); ctx.ellipse(0, 3, 8.2, 4.2, 0, 0, Math.PI * 2); ctx.fill();
-      poly([{ x: 0, y: -11 }, { x: 8, y: -3 }, { x: 5, y: 3 }, { x: -6, y: 3 }, { x: -8, y: -4 }], m.color, m.side, 0.9);
-      poly([{ x: 0, y: -11 }, { x: 8, y: -3 }, { x: 0, y: -1 }], m.hi);
-      poly([{ x: 0, y: -11 }, { x: -8, y: -4 }, { x: 0, y: -1 }], m.top);
+      g(MESH.octa, -0.05, 0.12, 0.02, 0.24, 0.24, 0.24, m.color, { rz: 0.3, spec: 0.55, shine: 42 });
+      g(MESH.octa, 0.07, 0.09, -0.04, 0.17, 0.18, 0.17, m.hi, { rx: 0.35, ry: 0.6, spec: 0.7, shine: 60 });
     } else if (type === 'ingot' || type === 'copperIngot') {
       const m = ITEMS[type];
-      ctx.fillStyle = 'rgba(15,28,45,0.25)'; ctx.beginPath(); ctx.ellipse(0, 3.5, 9.5, 4.4, 0, 0, Math.PI * 2); ctx.fill();
-      poly([{ x: -10, y: 1 }, { x: 0, y: 5 }, { x: 10, y: 0 }, { x: 10, y: -4 }, { x: -10, y: -3 }], m.side);
-      poly([{ x: -9, y: -3 }, { x: -1, y: -8 }, { x: 10, y: -4 }, { x: 1, y: 1 }], m.top, m.color, 0.7);
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-3, -4.5); ctx.lineTo(4, -2); ctx.stroke();
+      g(MESH.cbox, 0, 0.07, 0, 0.32, 0.13, 0.2, m.top, { spec: 0.78, shine: 64 });
     } else if (type === 'coil') {
-      drawIsoCylinder(0, 2, 7.8, 4.2, 7.5, '#ff9d3b', '#b85c0b', '#ffe0a3', '#8c4300');
-      ctx.strokeStyle = '#c96810'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.ellipse(0, -1.5, 7.8, 3.8, 0, 0, Math.PI); ctx.stroke();
-      ctx.fillStyle = '#3d2817'; ctx.beginPath(); ctx.ellipse(0, -5.5, 3, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+      g(MESH.torus, 0, 0.1, 0, 0.28, 0.35, 0.28, '#ff9d3b', { spec: 0.72, shine: 56 });
+      g(MESH.cylLow, 0, 0.1, 0, 0.12, 0.16, 0.12, '#3d2817', { spec: 0.2 });
     } else if (type === 'lens') {
-      ctx.fillStyle = 'rgba(15,60,90,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
-      poly([{ x: 0, y: -11 }, { x: 8, y: -3 }, { x: 0, y: 4 }, { x: -8, y: -3 }], '#38c7f2', '#0e698f', 1);
-      poly([{ x: 0, y: -11 }, { x: 8, y: -3 }, { x: 0, y: -3 }], '#e0fcff');
-      poly([{ x: 0, y: -11 }, { x: -8, y: -3 }, { x: 0, y: -3 }], '#91edff');
+      g(MESH.octa, 0, 0.14, 0, 0.24, 0.28, 0.24, '#57e3ff', { emissive: '#22aadd', emStr: 0.4, spec: 0.9, shine: 80 });
     } else if (type === 'turbine') {
-      ctx.fillStyle = 'rgba(15,28,45,0.28)'; ctx.beginPath(); ctx.ellipse(0, 4, 9.2, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-      drawIsoCylinder(0, 2, 8.5, 4.5, 7.5, '#f5a623', '#b86f09', '#ffd86b', '#8f5200');
-      ctx.fillStyle = '#38d2ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.ellipse(0, -5.5, 4.2, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      g(MESH.cylLow, 0, 0.11, 0, 0.3, 0.2, 0.3, '#f5a623', { spec: 0.65, shine: 48 });
+      g(MESH.cylLow, 0, 0.22, 0, 0.14, 0.06, 0.14, '#47e0ff', { emissive: '#1faad6', emStr: 0.35 });
     } else if (type === 'cryocore') {
-      ctx.fillStyle = 'rgba(60, 225, 255, 0.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
-      drawIsoCylinder(0, 2, 8.5, 4.5, 9, '#9f6bff', '#4f2499', '#47f0ff', '#ffffff');
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, -7, 3.8, 2, 0, 0, Math.PI * 2); ctx.fill();
+      g(MESH.cylLow, 0, 0.09, 0, 0.26, 0.16, 0.26, '#8b52ff', { spec: 0.6 });
+      g(MESH.octa, 0, 0.21, 0, 0.22, 0.22, 0.22, '#47f0ff', { emissive: '#3ad4ff', emStr: 0.65, ry: state.time * 2 });
     } else if (type === 'cash') {
-      poly([{ x: -9, y: 0 }, { x: 0, y: 4.5 }, { x: 9, y: 0 }, { x: 9, y: -3.5 }, { x: 0, y: 1 }, { x: -9, y: -3.5 }], '#1a8f2f');
-      poly([{ x: -9, y: -3.5 }, { x: 0, y: -8 }, { x: 9, y: -3.5 }, { x: 0, y: 1 }], '#3ae056', '#b6ffc1', 0.7);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(4, -1.5); ctx.stroke();
+      g(MESH.cbox, 0, 0.045, 0, 0.34, 0.085, 0.19, '#33cf4c', { spec: 0.25 });
+      g(MESH.box, 0, 0.046, 0, 0.08, 0.092, 0.2, '#f2fff4', { spec: 0.1 });
     }
-    ctx.restore();
   }
 
   // =========================================================================
-  // ENVIRONMENT RENDERING (Roads, Dual Loading Bays, 4 Sectors, Frost Barriers)
+  // 3D BELT POSITION & RENDERING
   // =========================================================================
-  function renderEnvironment() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = ctx.createLinearGradient(0, 0, vw, vh);
-    bg.addColorStop(0, '#edf5fc'); bg.addColorStop(0.5, '#d5e6f5'); bg.addColorStop(1, '#bdd4ea');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
+  function evalBeltPos3D(c, r, b, t, fromDir = null) {
+    let inDir = fromDir !== null ? fromDir : getIncomingDir(c, r, b);
+    const outDir = b.dir;
+    if (inDir === outDir) inDir = (outDir + 2) & 3;
+    const ep = (dir) => ({ x: c + 0.5 + DIRS[dir].dc * 0.5, z: r + 0.5 + DIRS[dir].dr * 0.5 });
+    const p0 = ep(inDir), p1 = { x: c + 0.5, z: r + 0.5 }, p2 = ep(outDir);
+    const u = 1 - t;
+    const x = u*u*p0.x + 2*u*t*p1.x + t*t*p2.x;
+    const z = u*u*p0.z + 2*u*t*p1.z + t*t*p2.z;
+    const tx = 2*u*(p1.x-p0.x) + 2*t*(p2.x-p1.x);
+    const tz = 2*u*(p1.z-p0.z) + 2*t*(p2.z-p1.z);
+    return { x, y: 0.15, z, yaw: Math.atan2(tx, tz) };
+  }
 
-    ctx.save();
-    ctx.translate(vw / 2, vh / 2); ctx.scale(state.zoom, state.zoom); ctx.translate(-state.camX, -state.camY);
+  function drawBelt3D(c, r, b, ghost = false) {
+    const isLifted = !ghost && state.movingFrom && state.movingFrom.col === c && state.movingFrom.row === r;
+    const prevAlpha = curAlpha;
+    if (ghost) curAlpha = 0.62;
+    else if (isLifted) curAlpha = 0.32;
 
-    // Asphalt Road along front (row 19.85..22.2) extending far beyond view!
-    poly([gridToWorld(-9, 19.85, -4), gridToWorld(35, 19.85, -4), gridToWorld(35, 22.2, -4), gridToWorld(-9, 22.2, -4)], '#556b85');
-    const frontRoadR = gridDeltaToWorld(0, 1).y >= 0 ? 22.2 : 19.85;
-    poly([gridToWorld(-9, frontRoadR, -4), gridToWorld(35, frontRoadR, -4), gridToWorld(35, frontRoadR, -18), gridToWorld(-9, frontRoadR, -18)], '#3c4e66');
-    // Side road up top-left
-    poly([gridToWorld(-2.9, -9, -4), gridToWorld(-0.35, -9, -4), gridToWorld(-0.35, 20.8, -4), gridToWorld(-2.9, 20.8, -4)], '#5d7491');
+    let inDir = getIncomingDir(c, r, b);
+    if (inDir === b.dir) inDir = (b.dir + 2) & 3;
+    const bm = getBeltMesh(inDir, b.dir);
+    const rank = BUILDINGS[b.type].beltRank || 1;
+    const railCol = rank === 3 ? '#24daf0' : rank === 2 ? '#f5a623' : '#2498f2';
+    const chevCol = rank === 3 ? '#3cf0ff' : rank === 2 ? '#ffbe44' : '#3a6291';
+    const wx = c + 0.5, wz = r + 0.5;
 
-    // Dashed white centerlines
-    ctx.strokeStyle = 'rgba(240,247,255,0.72)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.setLineDash([20, 22]);
-    let p1 = gridToWorld(-8.5, 21.45, -3), p2 = gridToWorld(34, 21.45, -3);
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    p1 = gridToWorld(-1.6, -8.5, -3); p2 = gridToWorld(-1.6, 20.4, -3);
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    ctx.setLineDash([]);
+    drawM(bm.base, wx, 0, wz, 1, 1, 1, '#1a2536', { spec: 0.15 });
+    drawM(bm.rails, wx, 0, wz, 1, 1, 1, railCol, { spec: 0.58, shine: 46 });
+    drawM(bm.track, wx, 0, wz, 1, 1, 1, '#253040', {
+      texMode: 1.0, uvY: b.beltOffset, emissive: chevCol, emStr: 0.25, spec: 0.18, shine: 12
+    });
+    // Support foot stub on pad
+    drawM(MESH.box, wx, 0.045, wz, 0.36, 0.09, 0.36, '#394c66', { spec: 0.15 });
+    curAlpha = prevAlpha;
+  }
 
-    // Dual Striped Loading Bays!
-    const bays = [[2.0, 11.8], [13.2, 23.2]];
-    for (const [bc0, bc1] of bays) {
-      const a = gridToWorld(bc0, 19.92, -3.5), b = gridToWorld(bc1, 19.92, -3.5);
-      const c = gridToWorld(bc1, 21.15, -3.5), d = gridToWorld(bc0, 21.15, -3.5);
-      ctx.save(); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
-      ctx.fillStyle = '#4c617a'; ctx.fill(); ctx.clip();
-      for (let dc = bc0 - 1; dc < bc1 + 1.5; dc += 0.72) {
-        poly([gridToWorld(dc, 19.8, -3), gridToWorld(dc + 0.3, 19.8, -3), gridToWorld(dc - 0.5, 21.35, -3), gridToWorld(dc - 0.8, 21.35, -3)], 'rgba(235,244,255,0.56)');
+  // =========================================================================
+  // ALL 13+ BUILDINGS — FULL 3D ARTICULATED ANIMATED MODELS
+  // =========================================================================
+  function drawMachine3D(b, ghost = false) {
+    const isLifted = !ghost && state.movingFrom && state.movingFrom.col === b.col && state.movingFrom.row === b.row;
+    const prevAlpha = curAlpha;
+    if (ghost) curAlpha = 0.62;
+    else if (isLifted) curAlpha = 0.34;
+
+    const pop = ghost ? 1 : (1 + Math.sin(b.justPlaced * Math.PI) * 0.12);
+    const yaw = DIRS_ANGLE[b.dir & 3];
+    const g = makeGroup(b.col + 0.5, 0, b.row + 0.5, yaw, pop);
+    const def = BUILDINGS[b.type];
+    const trim = b.level >= 2 ? '#f5b82e' : '#2190eb';
+    const topT = b.level >= 2 ? '#ffe07a' : '#63cbff';
+
+    // Subtle overclock cyan base aura ring
+    if (!ghost && b.shards > 0) {
+      g(MESH.torusThin, 0, 0.04, 0, 0.96, 0.5, 0.96, '#47e0ff', { emissive: '#35d8ff', emStr: 0.85 + Math.sin(state.time * 6) * 0.2, unlit: true });
+    }
+    // Output port chute (local +Z faces b.dir)
+    if (def.output || def.recipes || b.type === 'storage') {
+      g(MESH.cbox, 0, 0.14, 0.44, 0.34, 0.18, 0.2, '#2190eb', { spec: 0.55 });
+      g(MESH.box, 0, 0.17, 0.52, 0.22, 0.08, 0.08, '#102840', { spec: 0.1 });
+      const sel = state.selectedTile && state.selectedTile.col === b.col && state.selectedTile.row === b.row;
+      if (ghost || sel || state.tool !== 'select') {
+        g(MESH.cone, 0, 0.34, 0.56, 0.18, 0.24, 0.18, '#5eff7d', { rx: Math.PI / 2, emissive: '#38e65a', emStr: 0.65, unlit: true });
       }
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(245,250,255,0.82)'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); ctx.stroke();
     }
 
-    // Raised Factory Pad concrete curb & warm terracotta deck (rotation-invariant)
-    const padPts = [gridToWorld(0, 0, 0), gridToWorld(GRID_W, 0, 0), gridToWorld(GRID_W, GRID_H, 0), gridToWorld(0, GRID_H, 0)];
-    let pbi = 0;
-    for (let i = 1; i < 4; i++) if (padPts[i].y > padPts[pbi].y) pbi = i;
-    const pBot = padPts[pbi], pPrev = padPts[(pbi + 3) & 3], pNext = padPts[(pbi + 1) & 3];
-    const pLeft = pPrev.x < pNext.x ? pPrev : pNext;
-    const pRight = pPrev.x < pNext.x ? pNext : pPrev;
-    const pTop = padPts[(pbi + 2) & 3];
-    const padDrop = 22;
-    poly([pLeft, pBot, { x: pBot.x, y: pBot.y + padDrop }, { x: pLeft.x, y: pLeft.y + padDrop }], '#b4c9df', '#89a3bf', 1);
-    poly([pBot, pRight, { x: pRight.x, y: pRight.y + padDrop }, { x: pBot.x, y: pBot.y + padDrop }], '#8ea6c2', '#6e87a3', 1);
-
-    const deck = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-    deck.addColorStop(0, '#e3c3b0'); deck.addColorStop(0.5, '#d5af9b'); deck.addColorStop(1, '#c79e8a');
-    poly(padPts, deck, '#f2dacb', 2);
-
-    // Subtle sector tinting for locked quadrants + grid lines
-    const strong = state.tool !== 'select';
-    ctx.strokeStyle = strong ? 'rgba(255,245,236,0.34)' : 'rgba(130,88,66,0.1)';
-    ctx.lineWidth = strong ? 1.1 : 0.85;
-    for (let c = 0; c <= GRID_W; c++) {
-      const a = gridToWorld(c, 0, 0), b = gridToWorld(c, GRID_H, 0);
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    if (b.type === 'logger') {
+      g(MESH.cbox, 0, 0.09, 0, 0.88, 0.18, 0.88, '#dae6f2', { spec: 0.22 });
+      g(MESH.cbox, -0.06, 0.39, -0.08, 0.56, 0.46, 0.54, trim, { spec: 0.55, shine: 44 });
+      g(MESH.cbox, -0.06, 0.63, -0.08, 0.58, 0.08, 0.56, topT, { spec: 0.65 });
+      // Rotating toothed 3D sawblade on front-right
+      g(MESH.cyl, 0.25, 0.42, 0.16, 0.42, 0.045, 0.42, '#e8f1fa', { rz: Math.PI / 2, rx: b.anim * 3.8, spec: 0.85, shine: 72 });
+      g(MESH.cylLow, 0.25, 0.42, 0.16, 0.14, 0.08, 0.14, '#2c415c', { rz: Math.PI / 2 });
+      // Perched cedar log billet
+      g(MESH.cylLow, -0.08, 0.78, -0.08, 0.2, 0.42, 0.2, '#eb7b25', { rz: Math.PI / 2, spec: 0.25 });
+      g(MESH.cylLow, -0.29, 0.78, -0.08, 0.17, 0.02, 0.17, '#f7ca90', { rz: Math.PI / 2 });
+    } else if (b.type === 'kiln') {
+      // Heavy concrete pad & 4 sturdy A-frame support struts
+      g(MESH.cbox, 0, 0.08, 0, 0.9, 0.16, 0.9, '#d9e6f2', { spec: 0.22 });
+      for (const sx of [-0.24, 0.24]) for (const sz of [-0.22, 0.22]) {
+        g(MESH.box, sx, 0.29, sz, 0.1, 0.34, 0.1, '#7a96b3', { spec: 0.3 });
+      }
+      // Tilted rotating white cylindrical drum (local +Z faces output!)
+      const tilt = 0.18;
+      // Solid sealed rear end cap + axle hub
+      g(MESH.cyl, 0, 0.62, -0.26, 0.6, 0.08, 0.6, '#eaf3fc', { rx: Math.PI / 2 + tilt, ry: b.anim * 0.9, spec: 0.5 });
+      g(MESH.cylLow, 0, 0.635, -0.31, 0.2, 0.08, 0.2, '#7d9ab8', { rx: Math.PI / 2 + tilt, spec: 0.6 });
+      // Hollow rotating outer white drum shell
+      g(MESH.tube, 0, 0.57, -0.02, 0.62, 0.48, 0.62, '#f2f7fc', { rx: Math.PI / 2 + tilt, spec: 0.62, shine: 50 });
+      // Rotating blue/gold front toothed collar ring
+      g(MESH.tube, 0, 0.525, 0.22, 0.69, 0.17, 0.69, trim, { rx: Math.PI / 2 + tilt, spec: 0.72, shine: 56 });
+      for (let i = 0; i < 6; i++) {
+        const a = b.anim * 1.1 + (i * Math.PI) / 3;
+        g(MESH.box, Math.cos(a) * 0.34, 0.525 + Math.sin(a) * 0.34, 0.22, 0.07, 0.07, 0.13, '#103b66', { rz: a });
+      }
+      // Dark interior recessed core + tumbling coal briquettes inside
+      g(MESH.cyl, 0, 0.55, 0.06, 0.45, 0.22, 0.45, '#151f38', { rx: Math.PI / 2 + tilt, spec: 0.08 });
+      for (let i = 0; i < 5; i++) {
+        const a = b.anim * 1.4 + i * 1.25;
+        g(MESH.hex, Math.cos(a) * 0.12, 0.51 + Math.sin(a) * 0.1, 0.24, 0.11, 0.08, 0.11, i % 2 === 0 ? '#2f3f70' : '#1b2442', { rx: Math.PI / 2 });
+      }
+      // Top blue feed hopper chute
+      g(MESH.cbox, 0, 0.94, -0.22, 0.3, 0.22, 0.28, '#2295eb', { spec: 0.55 });
+    } else if (b.type === 'drill') {
+      g(MESH.cbox, 0, 0.09, 0, 0.86, 0.18, 0.86, '#cfe2f5', { spec: 0.22 });
+      // 4 angled lattice truss legs rising to motor head
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        g(MESH.box, sx * 0.22, 0.62, sz * 0.22, 0.07, 1.0, 0.07, '#2d5278', { rx: sz * -0.22, rz: sx * 0.22, spec: 0.45 });
+      }
+      // Vertically bobbing & spinning 3D fluted drill cone
+      const bob = Math.sin(b.anim * 5) * 0.07;
+      g(MESH.cone, 0, 0.42 + bob, 0, 0.36, 0.62, 0.36, '#cbe7ff', { rx: Math.PI, ry: b.anim * 6.5, spec: 0.85, shine: 72 });
+      // Upper motor cylinder
+      g(MESH.cyl, 0, 1.06, 0, 0.48, 0.26, 0.48, trim, { spec: 0.65, shine: 48 });
+      g(MESH.cyl, 0, 1.22, 0, 0.52, 0.08, 0.52, topT, { spec: 0.72 });
+    } else if (b.type === 'smelter') {
+      g(MESH.cbox, 0, 0.1, 0, 0.9, 0.2, 0.9, '#d8e6f2', { spec: 0.22 });
+      g(MESH.cyl, 0, 0.48, 0, 0.72, 0.58, 0.72, '#edf5fc', { spec: 0.48, shine: 40 });
+      g(MESH.cyl, 0, 0.54, 0, 0.78, 0.13, 0.78, trim, { spec: 0.65 });
+      // Glowing molten firebox arch on front (+Z)
+      const glow = 0.75 + Math.sin(state.time * 8 + b.col) * 0.25;
+      g(MESH.cbox, 0, 0.33, 0.33, 0.32, 0.24, 0.12, '#ff7b1c', { emissive: '#ff9624', emStr: glow * 1.1, unlit: true });
+      // Dual 3D smokestacks
+      g(MESH.cyl, -0.18, 0.96, -0.14, 0.2, 0.46, 0.2, '#b8cfe6', { spec: 0.5 });
+      g(MESH.cyl,  0.18, 0.92, -0.14, 0.16, 0.38, 0.16, '#b8cfe6', { spec: 0.5 });
+      g(MESH.cyl, -0.18, 1.2, -0.14, 0.22, 0.06, 0.22, '#2d3f54', {});
+      g(MESH.cyl,  0.18, 1.12, -0.14, 0.18, 0.06, 0.18, '#2d3f54', {});
+    } else if (b.type === 'refiner') {
+      g(MESH.cbox, 0, 0.1, 0, 0.9, 0.2, 0.9, '#dcecf7', { spec: 0.22 });
+      g(MESH.cbox, 0, 0.38, 0, 0.76, 0.4, 0.76, '#1f84c2', { spec: 0.55 });
+      // Dual vertical copper & glowing cryo coils
+      g(MESH.cyl, -0.2, 0.78, 0, 0.26, 0.44, 0.26, '#ff9d3b', { spec: 0.78, shine: 60 });
+      g(MESH.torus, -0.2, 0.72, 0, 0.28, 0.35, 0.28, '#ffd485', { spec: 0.8 });
+      g(MESH.torus, -0.2, 0.86, 0, 0.28, 0.35, 0.28, '#ffd485', { spec: 0.8 });
+      const pulse = 0.65 + Math.sin(b.anim * 2.5) * 0.3;
+      g(MESH.cyl, 0.2, 0.78, 0, 0.26, 0.44, 0.26, '#47e0ff', { emissive: '#22c2ee', emStr: pulse * 0.8, spec: 0.85 });
+      g(MESH.torus, 0.2, 0.8, 0, 0.28, 0.35, 0.28, '#d4fbff', { emissive: '#6ef0ff', emStr: 0.5 });
+    } else if (b.type === 'assembler') {
+      g(MESH.cbox, 0, 0.1, 0, 0.92, 0.2, 0.92, '#dceaf7', { spec: 0.22 });
+      for (const sx of [-0.32, 0.32]) for (const sz of [-0.32, 0.32]) {
+        g(MESH.cbox, sx, 0.5, sz, 0.16, 0.66, 0.16, trim, { spec: 0.55 });
+      }
+      // Vertically stamping cyan hydraulic press
+      const stamp = 0.36 + Math.abs(Math.sin(b.anim * 1.6)) * 0.22;
+      g(MESH.cbox, 0, stamp, 0, 0.48, 0.14, 0.48, '#47e0ff', { emissive: '#1fa2cc', emStr: 0.45, spec: 0.7 });
+      // Upper white canopy roof + glowing ring
+      g(MESH.cbox, 0, 0.88, 0, 0.82, 0.2, 0.82, '#f0f8ff', { spec: 0.5 });
+      g(MESH.torus, 0, 1.0, 0, 0.42, 0.28, 0.42, '#38d2ff', { emissive: '#2ad0ff', emStr: 0.7, unlit: true });
+    } else if (b.type === 'cryoforge') {
+      // Tier 4 Hero Quantum Forge
+      g(MESH.cbox, 0, 0.12, 0, 0.94, 0.24, 0.94, '#e6ebff', { spec: 0.35 });
+      g(MESH.cyl, 0, 0.42, 0, 0.74, 0.38, 0.74, '#8b52ff', { spec: 0.68, shine: 56 });
+      g(MESH.torusThin, 0, 0.62, 0, 0.82, 0.6, 0.82, '#c89eff', { emissive: '#9f6bff', emStr: 0.6, unlit: true });
+      const lev = Math.sin(b.anim * 2.4) * 0.08;
+      g(MESH.octa, 0, 0.98 + lev, 0, 0.42, 0.44, 0.42, '#47f0ff', { ry: b.anim * 1.8, emissive: '#35e2ff', emStr: 0.95, spec: 0.95, shine: 96 });
+      g(MESH.torusThin, 0, 0.98 + lev, 0, 0.68, 0.5, 0.68, '#ffffff', { rx: 0.65, ry: -b.anim * 2.2, emissive: '#9af4ff', emStr: 0.7, unlit: true });
+    } else if (b.type === 'coalgen') {
+      g(MESH.cbox, 0, 0.1, 0, 0.92, 0.2, 0.92, '#dce4ed', { spec: 0.22 });
+      g(MESH.cbox, -0.08, 0.44, 0, 0.62, 0.5, 0.72, '#f59c24', { spec: 0.55, shine: 42 });
+      g(MESH.cyl, 0.24, 0.58, -0.14, 0.26, 0.84, 0.26, '#435366', { spec: 0.45 });
+      g(MESH.cyl, 0.24, 1.01, -0.14, 0.3, 0.07, 0.3, '#222b36', {});
+      // Live 3D glowing fuel bar on front
+      const frac = Math.min(1, b.fuel / 10);
+      g(MESH.box, -0.08, 0.74, 0.22, 0.48, 0.08, 0.12, '#182433', {});
+      if (frac > 0.02) g(MESH.box, -0.08 - (1 - frac) * 0.21, 0.74, 0.23, 0.42 * frac, 0.055, 0.12, frac > 0.25 ? '#48f06a' : '#ff5a5a', { unlit: true });
+    } else if (b.type === 'geothermal') {
+      g(MESH.cbox, 0, 0.11, 0, 0.94, 0.22, 0.94, '#dbe8f5', { spec: 0.24 });
+      g(MESH.cyl, 0, 0.54, 0, 0.72, 0.68, 0.72, '#2bc48e', { spec: 0.62, shine: 46 });
+      g(MESH.cyl, 0, 0.98, 0, 0.46, 0.26, 0.46, '#ecf7ff', { spec: 0.55 });
+      // Rotating 3D orange turbine blades on top
+      g(MESH.torus, 0, 1.15, 0, 0.44, 0.32, 0.44, '#ff9d3b', { ry: b.anim * 1.4, spec: 0.68 });
+      for (let i = 0; i < 4; i++) {
+        g(MESH.box, 0, 1.15, 0, 0.4, 0.04, 0.09, '#ffd06b', { ry: b.anim * 1.8 + (i * Math.PI) / 4, spec: 0.6 });
+      }
+    } else if (b.type === 'storage') {
+      g(MESH.cbox, 0, 0.44, 0, 0.88, 0.88, 0.88, '#2894eb', { spec: 0.58, shine: 48 });
+      g(MESH.cbox, 0, 0.9, 0, 0.92, 0.1, 0.92, '#edf6ff', { spec: 0.45 });
+      // Live vertical fill bars on 4 faces so visible from every 360° camera angle!
+      const frac = Math.min(1, b.storeItems.length / 48);
+      for (const [lx, lz, ry] of [[0,0.445,0],[0,-0.445,Math.PI],[0.445,0,Math.PI/2],[-0.445,0,-Math.PI/2]]) {
+        g(MESH.box, lx, 0.44, lz, 0.22, 0.58, 0.04, '#0c2742', { ry });
+        if (frac > 0.01) g(MESH.box, lx, 0.18 + 0.26 * frac, lz * 1.02, 0.14, 0.52 * frac, 0.045, frac > 0.8 ? '#ffbe44' : '#47f0ff', { ry, unlit: true });
+      }
+    } else if (b.type === 'splitter') {
+      g(MESH.cbox, 0, 0.15, 0, 0.86, 0.3, 0.86, '#2295eb', { spec: 0.58, shine: 48 });
+      g(MESH.cbox, 0, 0.34, 0, 0.64, 0.14, 0.64, '#63cbff', { spec: 0.68 });
+      g(MESH.cone, 0, 0.46, 0.22, 0.16, 0.2, 0.16, '#fff', { rx: Math.PI/2, unlit: true });
+      g(MESH.cone, 0.22, 0.46, 0, 0.16, 0.2, 0.16, '#fff', { rz: -Math.PI/2, unlit: true });
+      g(MESH.cone, -0.22, 0.46, 0, 0.16, 0.2, 0.16, '#fff', { rz: Math.PI/2, unlit: true });
+      g(MESH.cone, 0, 0.46, -0.22, 0.16, 0.2, 0.16, '#5eff7d', { rx: Math.PI/2, unlit: true });
+    } else if (b.type === 'merger') {
+      g(MESH.cbox, 0, 0.15, 0, 0.86, 0.3, 0.86, '#f28b1d', { spec: 0.58, shine: 48 });
+      g(MESH.cbox, 0, 0.34, 0, 0.64, 0.14, 0.64, '#ffd06b', { spec: 0.68 });
+      g(MESH.cone, 0, 0.46, 0.24, 0.18, 0.22, 0.18, '#5eff7d', { rx: Math.PI/2, unlit: true });
+    } else if (b.type === 'hopper') {
+      // Wide steel tray holding live stacked 3D items
+      g(MESH.cbox, 0, 0.08, -0.14, 0.92, 0.16, 0.72, '#cfdbe6', { spec: 0.32 });
+      g(MESH.box, 0, 0.165, -0.14, 0.78, 0.02, 0.56, '#9cb0c7', { spec: 0.18 });
+      if (!ghost) {
+        for (let i = 0; i < Math.min(b.hopperPile.length, 16); i++) {
+          const layer = Math.floor(i / 6), idx = i % 6;
+          drawItem3D(
+            b.hopperPile[i],
+            b.col + 0.5 + ((idx % 3) - 1) * 0.2 + layer * 0.03,
+            0.17 + layer * 0.14,
+            b.row + 0.36 + (Math.floor(idx / 3) - 0.5) * 0.19,
+            0.9, (i * 0.7) % 3.14
+          );
+        }
+      }
+      // Glossy blue wide-mouth chute facing road (+Z)
+      g(MESH.cbox, 0, 0.36, 0.34, 0.88, 0.54, 0.52, '#2295eb', { spec: 0.6, shine: 50 });
+      g(MESH.cbox, 0, 0.63, 0.34, 0.92, 0.08, 0.56, '#66ccff', { spec: 0.7 });
+      // Dark recessed chute opening
+      g(MESH.box, 0, 0.36, 0.605, 0.64, 0.3, 0.04, '#0d3154', { spec: 0.05 });
     }
-    for (let r = 0; r <= GRID_H; r++) {
-      const a = gridToWorld(0, r, 0), b = gridToWorld(GRID_W, r, 0);
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+    // Overflow outPile items
+    if (!ghost && b.outPile?.length > 0) {
+      const d = DIRS[b.dir];
+      for (let i = 0; i < b.outPile.length; i++) {
+        drawItem3D(
+          b.outPile[i],
+          b.col + 0.5 + d.dc * 0.44 + ((i % 2) - 0.5) * 0.16,
+          0.08 + Math.floor(i / 2) * 0.14,
+          b.row + 0.5 + d.dr * 0.44,
+          0.86, 0
+        );
+      }
+    }
+    // Live status LED sphere on machine corner
+    if (!ghost && (def.output || def.recipes || def.fuelItem || b.type === 'geothermal')) {
+      const ledCol = b.statusLed === 'block' ? '#ff4444' : b.statusLed === 'warn' ? '#ffbe33' : '#3ee660';
+      const ledY = b.type === 'logger' ? 0.68 : b.type === 'kiln' ? 0.94 : b.type === 'drill' ? 1.24 : b.type === 'coalgen' ? 0.72 : 0.96;
+      g(MESH.sphere, 0.18, ledY, -0.18, 0.11, 0.11, 0.11, ledCol, { emissive: ledCol, emStr: 0.95, unlit: true });
+    }
+    curAlpha = prevAlpha;
+  }
+
+  // =========================================================================
+  // 3D WORLD, DEPOSITS, PROPS, TRUCKS, WORKERS, SLUGS, CRATES
+  // =========================================================================
+  function drawEnvironment3D() {
+    // Expansive snowy valley plain extending into fog
+    drawM(MESH.plane, 13, -0.34, 10, 180, 1, 180, '#c8dced', { texMode: 6.0, spec: 0.06 });
+    // Distant low-poly snowy alpine ridges framing the valley 360°!
+    const peaks = [
+      [-34, -26, 16, 9.5], [-10, -32, 20, 11.5], [14, -34, 18, 10.2], [36, -30, 22, 12.2], [54, -20, 16, 9.5],
+      [58, 2, 18, 9.2], [58, 22, 20, 10.8], [50, 44, 18, 9.0],
+      [30, 52, 20, 10.5], [10, 54, 18, 9.2], [-14, 52, 18, 10.0], [-34, 42, 18, 8.8],
+      [-40, 18, 18, 9.8], [-40, -4, 20, 10.8],
+    ];
+    for (const [px, pz, pw, ph] of peaks) {
+      drawM(MESH.cone, px, ph * 0.42 - 0.34, pz, pw, ph, pw, '#b6cde3', { spec: 0.08 });
+      drawM(MESH.cone, px, ph * 0.72 - 0.34, pz, pw * 0.45, ph * 0.45, pw * 0.45, '#f2f8ff', { spec: 0.14 });
     }
 
-    // Sector Divider Dashed Seam
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
-    let s1 = gridToWorld(13, 0, 1), s2 = gridToWorld(13, GRID_H, 1);
-    ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
-    s1 = gridToWorld(0, 8, 1); s2 = gridToWorld(GRID_W, 8, 1);
-    ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
-    ctx.setLineDash([]);
+    // Asphalt front road (row 19.85..22.2) + side road (col -2.9..-0.35)
+    drawM(MESH.box, 13, -0.22, 21.02, 58, 0.24, 2.38, '#556b85', { texMode: 3.0, spec: 0.14 });
+    drawM(MESH.box, -1.62, -0.22, 5.5, 2.56, 0.24, 32, '#5d7491', { texMode: 4.0, spec: 0.14 });
+    // Dual striped loading bays
+    drawM(MESH.plane, 6.9, -0.095, 20.54, 9.8, 1, 1.24, '#4b617a', { texMode: 5.0, spec: 0.15 });
+    drawM(MESH.plane, 18.2, -0.095, 20.54, 10.0, 1, 1.24, '#4b617a', { texMode: 5.0, spec: 0.15 });
 
-    // Valid Target Highlights (Hopper dock slots + Deposit beacons for Logger/Drill/Geothermal)
+    // Raised Terracotta Factory Concrete Pad (26×20)
+    drawM(MESH.box, GRID_W / 2, -0.18, GRID_H / 2, GRID_W + 0.22, 0.32, GRID_H + 0.22, '#9eb6cf', { spec: 0.18 });
+    const strong = state.tool !== 'select' ? 1.0 : 0.0;
+    gl.uniform1f(GL_LOC.uStrongGrid, strong);
+    drawM(MESH.plane, GRID_W / 2, 0.0, GRID_H / 2, GRID_W, 1, GRID_H, '#c4967e', { texMode: 2.0, spec: 0.08 });
+
+    // Green Cash Collection Pad (beveled 3D)
+    drawM(MESH.cbox, CASH_PAD.col + 0.5, 0.03, CASH_PAD.row + 0.5, 0.94, 0.06, 0.94, '#29ba43', { spec: 0.35 });
+    drawM(MESH.cbox, CASH_PAD.col + 0.5, 0.06, CASH_PAD.row + 0.5, 0.72, 0.03, 0.72, '#3ce059', { emissive: '#1e9933', emStr: 0.25 });
+
+    // Deposits (3D timber logs, iron/copper/quartz clusters, geothermal vents!)
+    for (const d of DEPOSITS) {
+      const occ = !!state.grid[d.row][d.col].building;
+      const cx = d.col + 0.5, cz = d.row + 0.5;
+      if (d.pure) {
+        drawM(MESH.torusThin, cx, 0.025, cz, 0.96, 0.5, 0.96, '#ffd85c', { emissive: '#ffbf2b', emStr: 0.7, unlit: true });
+      }
+      if (d.kind === 'timber') {
+        drawM(MESH.box, cx, 0.015, cz, 0.88, 0.03, 0.88, '#8a5d34', { spec: 0.1 });
+        if (!occ) {
+          drawM(MESH.cylLow, cx - 0.18, 0.15, cz - 0.12, 0.24, 0.28, 0.24, '#d97a26', { spec: 0.2 });
+          drawM(MESH.cylLow, cx - 0.18, 0.295, cz - 0.12, 0.2, 0.02, 0.2, '#f5c489', {});
+          drawM(MESH.cylLow, cx + 0.16, 0.18, cz - 0.14, 0.26, 0.34, 0.26, '#e38732', { spec: 0.2 });
+          drawM(MESH.cylLow, cx + 0.16, 0.355, cz - 0.14, 0.22, 0.02, 0.22, '#f7cf9c', {});
+          drawM(MESH.cylLow, cx + 0.02, 0.11, cz + 0.16, 0.21, 0.2, 0.21, '#cf6f1f', { spec: 0.2 });
+          drawM(MESH.cylLow, cx + 0.02, 0.215, cz + 0.16, 0.17, 0.02, 0.17, '#f2bd7e', {});
+        }
+      } else if (d.kind === 'iron' || d.kind === 'copper' || d.kind === 'quartz') {
+        const cm = d.kind === 'iron' ? ['#4a79a6', '#8ec7f5', '#c8e9ff'] : d.kind === 'copper' ? ['#a6562b', '#e88b52', '#ffcca8'] : ['#6b3cb0', '#a970f5', '#e4c9ff'];
+        drawM(MESH.box, cx, 0.015, cz, 0.88, 0.03, 0.88, cm[0], { spec: 0.15 });
+        if (!occ) {
+          drawM(MESH.octa, cx - 0.14, 0.19, cz + 0.06, 0.34, 0.38, 0.34, cm[1], { rz: 0.22, ry: 0.5, spec: 0.65, shine: 52 });
+          drawM(MESH.octa, cx + 0.16, 0.26, cz - 0.08, 0.38, 0.52, 0.36, cm[2], { rx: -0.18, rz: -0.18, ry: 1.1, spec: 0.78, shine: 68 });
+          drawM(MESH.octa, cx + 0.04, 0.12, cz + 0.2, 0.25, 0.26, 0.25, cm[1], { rx: 0.3, spec: 0.6 });
+        }
+      } else if (d.kind === 'geothermal') {
+        const p = 0.65 + Math.sin(state.time * 4) * 0.3;
+        drawM(MESH.torus, cx, 0.07, cz, 0.78, 0.8, 0.78, '#4e6175', { spec: 0.22 });
+        drawM(MESH.cyl, cx, 0.06, cz, 0.52, 0.08, 0.52, '#ff8b2b', { emissive: '#ff6e14', emStr: p * 1.1, unlit: true });
+        if (!occ && Math.random() < 0.08) spawnSmoke(cx, cz, 10, '#f2f9ff', 8);
+      }
+    }
+
+    // Wooden Palisade Fence Logs (3D cylinders)
+    for (const f of state.fences) {
+      drawM(MESH.cylLow, f.col, 0.22, f.row, 0.17, 0.44, 0.17, '#e39638', { spec: 0.22 });
+      drawM(MESH.cylLow, f.col, 0.445, f.row, 0.145, 0.02, 0.145, '#f7cb8d', {});
+    }
+    // Warm Arctic Streetlamps
+    for (const lm of state.lamps) {
+      drawM(MESH.cylLow, lm.col, 0.46, lm.row, 0.12, 1.05, 0.12, '#3d5169', { spec: 0.45 });
+      drawM(MESH.box, lm.col, 0.96, lm.row - 0.16, 0.08, 0.07, 0.36, '#3d5169', { spec: 0.4 });
+      drawM(MESH.sphere, lm.col, 0.92, lm.row - 0.32, 0.28, 0.24, 0.28, '#fff2a3', { emissive: '#ffbe3d', emStr: 1.0, unlit: true });
+      drawM(MESH.cone, lm.col, 1.06, lm.row - 0.32, 0.36, 0.16, 0.36, '#33455c', { spec: 0.4 });
+    }
+    // Snowy 3D Pine Trees & Glacial Ice Crystals
+    for (const sp of state.snowProps) {
+      const s = sp.scale || 1;
+      if (sp.kind === 'pine') {
+        drawM(MESH.cylLow, sp.col, 0.16 * s, sp.row, 0.22 * s, 0.44 * s, 0.22 * s, '#85532f', { spec: 0.1 });
+        drawM(MESH.cone, sp.col, 0.62 * s, sp.row, 1.1 * s, 0.72 * s, 1.1 * s, '#2e6f73', { spec: 0.12 });
+        drawM(MESH.cone, sp.col, 0.74 * s, sp.row, 0.85 * s, 0.46 * s, 0.85 * s, '#f0f7ff', { spec: 0.15 });
+        drawM(MESH.cone, sp.col, 1.05 * s, sp.row, 0.86 * s, 0.64 * s, 0.86 * s, '#3a8487', { spec: 0.12 });
+        drawM(MESH.cone, sp.col, 1.16 * s, sp.row, 0.64 * s, 0.42 * s, 0.64 * s, '#f5faff', { spec: 0.15 });
+        drawM(MESH.cone, sp.col, 1.44 * s, sp.row, 0.58 * s, 0.56 * s, 0.58 * s, '#489a9c', { spec: 0.12 });
+        drawM(MESH.cone, sp.col, 1.54 * s, sp.row, 0.42 * s, 0.34 * s, 0.42 * s, '#ffffff', { spec: 0.18 });
+      } else {
+        drawM(MESH.octa, sp.col - 0.14 * s, 0.24 * s, sp.row, 0.28 * s, 0.55 * s, 0.26 * s, '#9dd8ff', { rz: 0.24, spec: 0.78, shine: 64 });
+        drawM(MESH.octa, sp.col + 0.14 * s, 0.34 * s, sp.row + 0.06 * s, 0.34 * s, 0.76 * s, 0.32 * s, '#d8f3ff', { rx: -0.14, rz: -0.18, spec: 0.88, shine: 80 });
+      }
+    }
+  }
+
+  function drawTruck3D(tr) {
+    const g = makeGroup(tr.col, -0.09, tr.row, -Math.PI / 2, 1.0); // cab faces -X (driving left!)
+    // Orange ribbed cargo bed (local -Z behind cab)
+    g(MESH.cbox, 0, 0.36, -0.3, 0.78, 0.46, 1.16, '#ff7d26', { spec: 0.52, shine: 42 });
+    g(MESH.box, 0, 0.56, -0.3, 0.66, 0.08, 1.02, '#a84106', { spec: 0.12 });
+    for (let s = -0.36; s <= 0.37; s += 0.24) {
+      g(MESH.box, 0.39, 0.36, -0.3 + s, 0.04, 0.4, 0.06, '#b84807', {});
+      g(MESH.box, -0.39, 0.36, -0.3 + s, 0.04, 0.4, 0.06, '#b84807', {});
+    }
+    // Live stacked 3D cargo items in truck bed!
+    for (let i = 0; i < Math.min(tr.cargo.length, 16); i++) {
+      const layer = Math.floor(i / 6), idx = i % 6;
+      drawItem3D(
+        tr.cargo[i],
+        tr.col + 0.3 + ((idx % 3) - 1) * 0.28,
+        0.5 + layer * 0.16,
+        tr.row + (Math.floor(idx / 3) - 0.5) * 0.28,
+        0.88, 0
+      );
+    }
+    // White truck cab (local +Z front)
+    g(MESH.cbox, 0, 0.43, 0.6, 0.76, 0.6, 0.64, '#f2f7fc', { spec: 0.6, shine: 48 });
+    g(MESH.cbox, 0, 0.74, 0.56, 0.66, 0.1, 0.52, '#ffffff', { spec: 0.65 });
+    // Blue-tinted front windshield + side windows
+    g(MESH.box, 0, 0.5, 0.925, 0.62, 0.26, 0.03, '#2d455e', { spec: 0.85, shine: 72 });
+    g(MESH.box, 0.385, 0.5, 0.62, 0.03, 0.24, 0.34, '#354f6b', { spec: 0.8, shine: 64 });
+    g(MESH.box, -0.385, 0.5, 0.62, 0.03, 0.24, 0.34, '#354f6b', { spec: 0.8, shine: 64 });
+    // Glowing warm headlights
+    g(MESH.sphere, -0.24, 0.27, 0.93, 0.13, 0.11, 0.08, '#fff7bf', { emissive: '#ffdf78', emStr: 1.0, unlit: true });
+    g(MESH.sphere,  0.24, 0.27, 0.93, 0.13, 0.11, 0.08, '#fff7bf', { emissive: '#ffdf78', emStr: 1.0, unlit: true });
+    // 6 rotating 3D wheels with silver hubcaps!
+    const spin = tr.state === 'loading' ? 0 : state.time * 8;
+    for (const wz of [-0.66, -0.2, 0.58]) for (const wx of [-0.41, 0.41]) {
+      g(MESH.cylLow, wx, 0.16, wz, 0.32, 0.14, 0.32, '#1c2330', { rz: Math.PI / 2, rx: spin, spec: 0.2 });
+      g(MESH.cylLow, wx + Math.sign(wx) * 0.06, 0.16, wz, 0.15, 0.05, 0.15, '#9eb4cc', { rz: Math.PI / 2, spec: 0.65 });
+    }
+  }
+
+  function drawWorker3D(w) {
+    const bob = Math.abs(Math.sin(w.walkPhase)) * 0.07;
+    const leg = Math.sin(w.walkPhase) * 0.12;
+    const yaw = w.heading ?? 0;
+    const g = makeGroup(w.col, 0, w.row, yaw, 1.0);
+    // Animated swinging boots
+    g(MESH.cboxSoft, -0.11, 0.08,  leg, 0.14, 0.16, 0.22, '#6e472b', { spec: 0.18 });
+    g(MESH.cboxSoft,  0.11, 0.08, -leg, 0.14, 0.16, 0.22, '#6e472b', { spec: 0.18 });
+    // Chunky blue parka body + white fur hem + brown belt
+    g(MESH.cyl, 0, 0.36 + bob, 0, 0.34, 0.42, 0.38, '#2597eb', { spec: 0.42, shine: 32 });
+    g(MESH.torus, 0, 0.18 + bob, 0, 0.4, 0.48, 0.4, '#f2f7fc', { spec: 0.15 });
+    g(MESH.cyl, 0, 0.34 + bob, 0, 0.385, 0.06, 0.385, '#754929', { spec: 0.18 });
+    // Hood & head
+    g(MESH.sphere, 0, 0.68 + bob, 0, 0.42, 0.4, 0.42, '#f5faff', { spec: 0.2 });
+    g(MESH.sphere, 0, 0.69 + bob, -0.04, 0.37, 0.36, 0.36, '#2b9cf0', { spec: 0.42 });
+    g(MESH.sphere, 0, 0.68 + bob, 0.1, 0.26, 0.24, 0.22, '#ffd6b5', { spec: 0.15 });
+    g(MESH.sphere, -0.06, 0.7 + bob, 0.2, 0.045, 0.045, 0.045, '#1c2838', { unlit: true });
+    g(MESH.sphere,  0.06, 0.7 + bob, 0.2, 0.045, 0.045, 0.045, '#1c2838', { unlit: true });
+    // Swaying carried stack in front/above!
+    for (let i = 0; i < w.carry.length; i++) {
+      const hr = (i + 1) / w.carry.length;
+      const sx = Math.sin(yaw), cz = Math.cos(yaw);
+      const swayOff = w.swayX * hr * hr * 0.45;
+      drawItem3D(
+        w.carry[i],
+        w.col + sx * 0.28 + Math.cos(yaw) * swayOff,
+        0.38 + bob + i * 0.13,
+        w.row + cz * 0.28 - Math.sin(yaw) * swayOff,
+        0.92, yaw
+      );
+    }
+    if (w.isLead) {
+      g(MESH.cone, 0, 1.05 + bob + Math.sin(state.time * 4) * 0.05, 0, 0.14, 0.2, 0.14,
+        state.manualTimer > 0 ? '#5eff7d' : '#73d4ff', { rx: Math.PI, unlit: true });
+    }
+  }
+
+  function drawCashPile3D(p) {
+    const bob = Math.sin(p.age * 3.8) * 0.04;
+    drawM(MESH.torusThin, p.col, 0.03, p.row, 0.65, 0.45, 0.65, '#42f068', { emissive: '#28c74a', emStr: 0.7, unlit: true });
+    const n = Math.min(p.count, 10);
+    for (let i = 0; i < n; i++) {
+      drawItem3D('cash', p.col, 0.02 + i * 0.09 + bob * 0.5, p.row, 1.15, i * 0.12);
+    }
+  }
+
+  function drawSlug3D(s) {
+    const bob = Math.sin(s.bob) * 0.07;
+    drawM(MESH.torusThin, s.col, 0.04, s.row, 0.65, 0.5, 0.65, s.color, { emissive: s.color, emStr: 0.85, unlit: true });
+    drawM(MESH.sphere, s.col, 0.16 + bob, s.row, 0.38, 0.26, 0.26, s.color, { emissive: s.color, emStr: 0.5, spec: 0.85, shine: 80 });
+    drawM(MESH.sphere, s.col + 0.12, 0.22 + bob, s.row + 0.06, 0.06, 0.12, 0.06, '#ffffff', { unlit: true });
+    drawM(MESH.sphere, s.col + 0.12, 0.22 + bob, s.row - 0.06, 0.06, 0.12, 0.06, '#ffffff', { unlit: true });
+  }
+
+  function drawCrate3D(cr) {
+    const y = cr.z / 52;
+    drawM(MESH.cbox, cr.col, y + 0.24, cr.row, 0.54, 0.48, 0.54, '#f5a623', { spec: 0.48 });
+    drawM(MESH.box, cr.col, y + 0.24, cr.row, 0.56, 0.12, 0.56, '#ffd86b', { spec: 0.55 });
+    if (cr.z > 4) {
+      drawM(MESH.sphere, cr.col, y + 1.05, cr.row, 1.05, 0.52, 1.05, '#ff8e3d', { spec: 0.25 });
+      for (const sx of [-0.36, 0.36]) for (const sz of [-0.36, 0.36]) {
+        drawM(MESH.box, cr.col + sx * 0.68, y + 0.72, cr.row + sz * 0.68, 0.025, 0.68, 0.025, '#f0f8ff', { rx: sz * -0.45, rz: sx * 0.45, unlit: true });
+      }
+    }
+  }
+
+  function drawHighlightsAndGhosts3D() {
     const activeBuildType = state.movingFrom ? state.movingFrom.building.type : (BUILDINGS[state.tool] ? state.tool : null);
+    const activeDef = activeBuildType ? BUILDINGS[activeBuildType] : null;
+    const pulse = 0.65 + Math.sin(state.time * 6) * 0.25;
+
+    // Hopper dock slots
     if (activeBuildType === 'hopper') {
-      const pulse = 0.65 + Math.sin(state.time * 6) * 0.25;
       for (let c = 2; c <= 23; c++) {
         if (!isSectorUnlocked(c, GRID_H - 1)) continue;
         const occ = !!state.grid[GRID_H - 1][c].building;
         const isSelf = state.movingFrom && state.movingFrom.col === c && state.movingFrom.row === GRID_H - 1;
-        drawIsoDiamond(c + 0.5, GRID_H - 0.5, 0.44, 0.44, 1,
-          (occ && !isSelf) ? 'rgba(240,80,80,0.22)' : `rgba(42,185,255,${0.34 * pulse})`,
-          (occ && !isSelf) ? '#ff8080' : '#85e0ff', 2.2);
+        drawM(MESH.box, c + 0.5, 0.03, GRID_H - 0.5, 0.88, 0.04, 0.88, (occ && !isSelf) ? '#ff5c5c' : '#50c4ff', { alpha: 0.42 * pulse, unlit: true });
       }
     }
-    const activeDef = activeBuildType ? BUILDINGS[activeBuildType] : null;
+    // Deposit beacons for Logger / Drill / Geothermal
     if (activeDef?.needsDeposit) {
-      const pulse = 0.72 + Math.sin(state.time * 6) * 0.25;
       for (const d of DEPOSITS) {
         if (!isSectorUnlocked(d.col, d.row)) continue;
-        const match = activeDef.needsDeposit === 'timber'
-          ? d.kind === 'timber'
-          : activeDef.needsDeposit === 'vein'
-            ? (d.kind === 'iron' || d.kind === 'copper' || d.kind === 'quartz')
-            : d.kind === 'geothermal';
+        const match = activeDef.needsDeposit === 'timber' ? d.kind === 'timber'
+          : activeDef.needsDeposit === 'vein' ? (d.kind === 'iron' || d.kind === 'copper' || d.kind === 'quartz')
+          : d.kind === 'geothermal';
         if (!match) continue;
         const occ = !!state.grid[d.row][d.col].building;
         const isSelf = state.movingFrom && state.movingFrom.col === d.col && state.movingFrom.row === d.row;
         if (occ && !isSelf) continue;
-        drawIsoDiamond(d.col + 0.5, d.row + 0.5, 0.48, 0.48, 2.2,
-          `rgba(66,245,120,${0.32 * pulse})`, '#82ff9e', 2.8);
-        const bp = gridToWorld(d.col + 0.5, d.row + 0.5, 28 + Math.sin(state.time * 5 + d.col) * 4);
-        ctx.fillStyle = '#7aff9a'; ctx.strokeStyle = '#0c3b1a'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(bp.x, bp.y + 8); ctx.lineTo(bp.x - 7, bp.y - 4); ctx.lineTo(bp.x + 7, bp.y - 4); ctx.closePath();
-        ctx.fill(); ctx.stroke();
+        drawM(MESH.torusThin, d.col + 0.5, 0.06, d.row + 0.5, 1.0, 0.6, 1.0, '#66ff88', { emissive: '#3ae05d', emStr: 0.85, unlit: true });
+        drawM(MESH.cone, d.col + 0.5, 0.72 + Math.sin(state.time * 5 + d.col) * 0.12, d.row + 0.5, 0.28, 0.34, 0.28, '#7aff9a', { rx: Math.PI, emissive: '#42f06a', emStr: 0.8, unlit: true });
       }
     }
-
-    // Cash Collection Pad
-    const cpC = CASH_PAD.col + 0.5, cpR = CASH_PAD.row + 0.5;
-    drawIsoDiamond(cpC, cpR, 0.47, 0.47, 1, '#269e3d', '#9afab0', 2);
-    drawIsoDiamond(cpC, cpR, 0.36, 0.36, 1.5, '#33bf4d', 'rgba(255,255,255,0.55)', 1.2);
-    const cpP = gridToWorld(cpC, cpR, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '900 18px ui-rounded, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', cpP.x, cpP.y);
-
-    // Deposits (with Pure node golden-cyan halos & Geothermal vents!)
-    for (const d of DEPOSITS) {
-      const wp = gridToWorld(d.col + 0.5, d.row + 0.5, 0);
-      if (!isVisible(wp.x, wp.y, 90)) continue;
-      drawDeposit(d.col, d.row, d.kind, d.pure);
-    }
-
-    // Moving origin tile pulse
+    // Moving origin ring
     if (state.movingFrom) {
-      const pulse = 0.65 + Math.sin(state.time * 6) * 0.25;
-      drawIsoDiamond(state.movingFrom.col + 0.5, state.movingFrom.row + 0.5, 0.49, 0.49, 2,
-        `rgba(71,224,255,${0.22 * pulse})`, `rgba(130,240,255,${0.95 * pulse})`, 2.6);
+      drawM(MESH.torusThin, state.movingFrom.col + 0.5, 0.06, state.movingFrom.row + 0.5, 1.02, 0.6, 1.02, '#47e0ff', { emissive: '#22c2ee', emStr: 0.85, unlit: true });
     }
-
-    // Hover & Selection highlights
-    if (state.hoverTile && state.tool !== 'select') {
-      const { col, row } = state.hoverTile;
-      let check;
-      if (state.tool === 'delete') {
-        check = { ok: !!getTile(col, row)?.building };
-      } else if (state.tool === 'move') {
-        if (state.movingFrom) check = canMoveTo(state.movingFrom.building, col, row);
-        else check = { ok: !!getTile(col, row)?.building };
-      } else {
-        check = canPlace(state.tool, col, row);
-      }
-      const isPickMove = state.tool === 'move' && !state.movingFrom;
-      drawIsoDiamond(col + 0.5, row + 0.5, 0.48, 0.48, 1.5,
-        check.ok ? (isPickMove ? 'rgba(71,224,255,0.28)' : 'rgba(62,232,100,0.32)') : (isPickMove ? 'rgba(255,255,255,0.08)' : 'rgba(245,76,76,0.32)'),
-        check.ok ? (isPickMove ? '#72f0ff' : '#5cff7d') : (isPickMove ? 'rgba(255,255,255,0.25)' : '#ff7070'), 2.2);
-    }
-    if (state.pendingPlace) {
-      const { col, row } = state.pendingPlace;
-      const pulse = 0.72 + Math.sin(state.time * 7) * 0.25;
-      drawIsoDiamond(col + 0.5, row + 0.5, 0.5, 0.5, 2.5, `rgba(255,235,110,${0.18 * pulse})`, `rgba(255,240,120,${0.95 * pulse})`, 3.0);
-    }
+    // Selected tile ring
     if (state.selectedTile) {
-      const { col, row } = state.selectedTile;
-      const pulse = 0.65 + Math.sin(state.time * 5) * 0.25;
-      drawIsoDiamond(col + 0.5, row + 0.5, 0.49, 0.49, 2, `rgba(94,212,255,${0.2 * pulse})`, `rgba(140,230,255,${0.95 * pulse})`, 2.8);
+      drawM(MESH.torusThin, state.selectedTile.col + 0.5, 0.065, state.selectedTile.row + 0.5, 1.06, 0.65, 1.06, '#7be8ff', { emissive: '#38d2ff', emStr: 0.9, unlit: true });
+    }
+    // Pending place ring (touch)
+    if (state.pendingPlace) {
+      drawM(MESH.torusThin, state.pendingPlace.col + 0.5, 0.075, state.pendingPlace.row + 0.5, 1.06, 0.7, 1.06, '#ffea66', { emissive: '#ffd033', emStr: 0.95, unlit: true });
     }
 
-    ctx.restore();
-  }
+    // Hover highlight & 3D Ghost Preview
+    const previewTile = state.pendingPlace || state.hoverTile;
+    if (previewTile && state.tool !== 'select') {
+      const { col, row } = previewTile;
+      let ok = false;
+      if (state.tool === 'delete') ok = !!getTile(col, row)?.building;
+      else if (state.tool === 'move') ok = state.movingFrom ? canMoveTo(state.movingFrom.building, col, row).ok : !!getTile(col, row)?.building;
+      else ok = canPlace(state.tool, col, row).ok;
+      drawM(MESH.box, col + 0.5, 0.035, row + 0.5, 0.94, 0.04, 0.94, ok ? '#4ef274' : '#ff5959', { alpha: 0.42, unlit: true });
 
-  function drawDeposit(c, r, kind, pure) {
-    const cx = c + 0.5, cy = r + 0.5;
-    const occ = !!state.grid[r][c].building;
-    if (pure) {
-      drawIsoDiamond(cx, cy, 0.49, 0.49, 1.2, 'rgba(255, 224, 110, 0.22)', 'rgba(255, 214, 70, 0.85)', 2);
-    }
-    if (kind === 'timber') {
-      drawIsoDiamond(cx, cy, 0.45, 0.45, 1, 'rgba(130,82,42,0.36)', 'rgba(235,165,92,0.55)', 1.2);
-      if (!occ) {
-        const p1 = gridToWorld(cx - 0.2, cy - 0.12, 0), p2 = gridToWorld(cx + 0.18, cy - 0.15, 0), p3 = gridToWorld(cx + 0.02, cy + 0.16, 0);
-        drawIsoCylinder(p1.x, p1.y, 10, 5, 13, '#d97a26', '#944a0d', '#f5c489', '#7d3e08');
-        drawIsoCylinder(p2.x, p2.y, 11, 5.5, 16, '#e38732', '#9c4e10', '#f7cf9c', '#7d3e08');
-        drawIsoCylinder(p3.x, p3.y, 9, 4.6, 10, '#cf6f1f', '#8a430b', '#f2bd7e', '#7d3e08');
-      }
-    } else if (kind === 'iron' || kind === 'copper' || kind === 'quartz') {
-      const colMap = {
-        iron:   ['rgba(65,118,168,0.38)', '#5886b3', '#9fd0f7', '#d1eeff'],
-        copper: ['rgba(180,92,42,0.38)',  '#cf6b34', '#f29e68', '#ffd8bd'],
-        quartz: ['rgba(138,76,220,0.38)', '#8c4cd9', '#c496ff', '#f0e0ff'],
-      }[kind];
-      drawIsoDiamond(cx, cy, 0.45, 0.45, 1, colMap[0], colMap[2], 1.4);
-      if (!occ) {
-        const p = gridToWorld(cx, cy, 0);
-        poly([{ x: p.x - 18, y: p.y + 4 }, { x: p.x - 8, y: p.y - 16 }, { x: p.x + 2, y: p.y - 8 }, { x: p.x + 12, y: p.y - 20 }, { x: p.x + 20, y: p.y + 2 }, { x: p.x + 2, y: p.y + 11 }], colMap[1], '#243a54', 1);
-        poly([{ x: p.x - 8, y: p.y - 16 }, { x: p.x + 2, y: p.y - 8 }, { x: p.x - 6, y: p.y + 6 }, { x: p.x - 18, y: p.y + 4 }], colMap[2]);
-        poly([{ x: p.x + 12, y: p.y - 20 }, { x: p.x + 20, y: p.y + 2 }, { x: p.x + 4, y: p.y + 6 }, { x: p.x + 2, y: p.y - 8 }], colMap[3]);
-      }
-    } else if (kind === 'geothermal') {
-      const pulse = 0.55 + Math.sin(state.time * 4) * 0.25;
-      drawIsoDiamond(cx, cy, 0.47, 0.47, 1, `rgba(255, 120, 45, ${0.35 * pulse})`, '#ffb266', 2);
-      if (!occ) {
-        const p = gridToWorld(cx, cy, 0);
-        drawIsoCylinder(p.x, p.y, 17, 9, 8, '#5a6e82', '#334252', '#ff7b29', '#253140');
-        ctx.fillStyle = `rgba(255, 220, 110, ${pulse})`;
-        ctx.beginPath(); ctx.ellipse(p.x, p.y - 8, 9, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-        if (Math.random() < 0.06) spawnSmoke(cx, cy, 12, 'rgba(245,252,255,0.6)', 7);
-      }
-    }
-    if (pure && !occ && kind !== 'geothermal') {
-      const p = gridToWorld(cx, cy, 24);
-      ctx.fillStyle = '#ffe275'; ctx.font = '900 9.5px ui-rounded, sans-serif';
-      ctx.textAlign = 'center'; ctx.fillText('2× PURE', p.x, p.y);
-    }
-  }
-
-  // =========================================================================
-  // WELDED SEAMLESS CONVEYORS (Mk.1 Blue, Mk.2 Gold, Mk.3 Frost Cyan)
-  // =========================================================================
-  function getBeltEndpoints(c, r, b, fromDirOverride = null) {
-    let inDir = fromDirOverride !== null ? fromDirOverride : getIncomingDir(c, r, b);
-    const outDir = b.dir;
-    if (inDir === outDir) inDir = (outDir + 2) & 3;
-    const ep = (dir) => ({ col: c + 0.5 + DIRS[dir].dc * 0.5, row: r + 0.5 + DIRS[dir].dr * 0.5 });
-    return { pStart: ep(inDir), pMid: { col: c + 0.5, row: r + 0.5 }, pEnd: ep(outDir) };
-  }
-
-  function evalBeltPos(c, r, b, t, fromDir = null) {
-    const { pStart, pMid, pEnd } = getBeltEndpoints(c, r, b, fromDir);
-    const u = 1 - t;
-    const col = u * u * pStart.col + 2 * u * t * pMid.col + t * t * pEnd.col;
-    const row = u * u * pStart.row + 2 * u * t * pMid.row + t * t * pEnd.row;
-    const tc = 2 * u * (pMid.col - pStart.col) + 2 * t * (pEnd.col - pMid.col);
-    const tr = 2 * u * (pMid.row - pStart.row) + 2 * t * (pEnd.row - pMid.row);
-    const wPos = gridToWorld(col, row, 10), wt = gridDeltaToWorld(tc, tr);
-    return { x: wPos.x, y: wPos.y, col, row, angle: Math.atan2(wt.y, wt.x) };
-  }
-
-  function drawBeltPass(c, r, b, pass) {
-    const isLifted = state.movingFrom && state.movingFrom.col === c && state.movingFrom.row === r;
-    if (isLifted) { ctx.save(); ctx.globalAlpha = 0.32; }
-    const rank = BUILDINGS[b.type].beltRank || 1;
-    const railTop  = rank === 3 ? '#b5fbff' : rank === 2 ? '#ffd266' : '#63cbff';
-    const railSide = rank === 3 ? '#18d4e8' : rank === 2 ? '#e69412' : '#1e8be6';
-    const railDark = rank === 3 ? '#0a6f87' : rank === 2 ? '#9e5c00' : '#0f5699';
-
-    const { pStart, pMid, pEnd } = getBeltEndpoints(c, r, b);
-    const s0 = gridToWorld(pStart.col, pStart.row, 6), s1 = gridToWorld(pMid.col, pMid.row, 6), s2 = gridToWorld(pEnd.col, pEnd.row, 6);
-    if (pass === 'shadow') {
-      ctx.strokeStyle = 'rgba(28,32,46,0.24)'; ctx.lineWidth = 36; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s0.x + 2, s0.y + 6); ctx.quadraticCurveTo(s1.x + 2, s1.y + 6, s2.x + 2, s2.y + 6); ctx.stroke();
-    } else if (pass === 'railDark') {
-      ctx.strokeStyle = railDark; ctx.lineWidth = 34; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s0.x, s0.y + 4); ctx.quadraticCurveTo(s1.x, s1.y + 4, s2.x, s2.y + 4); ctx.stroke();
-    } else if (pass === 'railSide') {
-      ctx.strokeStyle = railSide; ctx.lineWidth = 34; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.quadraticCurveTo(s1.x, s1.y, s2.x, s2.y); ctx.stroke();
-    } else if (pass === 'railTop') {
-      ctx.strokeStyle = railTop; ctx.lineWidth = 29; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s0.x, s0.y - 1.6); ctx.quadraticCurveTo(s1.x, s1.y - 1.6, s2.x, s2.y - 1.6); ctx.stroke();
-    } else if (pass === 'track') {
-      ctx.strokeStyle = '#242f3d'; ctx.lineWidth = 21.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(s0.x, s0.y - 1); ctx.quadraticCurveTo(s1.x, s1.y - 1, s2.x, s2.y - 1); ctx.stroke();
-    } else if (pass === 'chevrons') {
-      ctx.strokeStyle = rank === 3 ? '#39c6db' : rank === 2 ? '#806834' : '#4a5d78';
-      ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (let i = 0; i < 3; i++) {
-        const t = ((i / 3) + b.beltOffset) % 1, u = 1 - t;
-        const x = u * u * s0.x + 2 * u * t * s1.x + t * t * s2.x;
-        const y = u * u * (s0.y - 1) + 2 * u * t * (s1.y - 1) + t * t * (s2.y - 1);
-        const tx = 2 * u * (s1.x - s0.x) + 2 * t * (s2.x - s1.x);
-        const ty = 2 * u * (s1.y - s0.y) + 2 * t * (s2.y - s1.y);
-        const len = Math.hypot(tx, ty) || 1, nx = -ty / len, ny = tx / len, fx = tx / len, fy = ty / len;
-        ctx.beginPath();
-        ctx.moveTo(x - fx * 3.5 + nx * 6.8, y - fy * 3.5 + ny * 6.8);
-        ctx.lineTo(x + fx * 3.5, y + fy * 3.5);
-        ctx.lineTo(x - fx * 3.5 - nx * 6.8, y - fy * 3.5 - ny * 6.8);
-        ctx.stroke();
-      }
-    }
-    if (isLifted) ctx.restore();
-  }
-  function drawBelt(c, r, b, ghost = false) {
-    ctx.save(); if (ghost) ctx.globalAlpha = 0.65;
-    for (const pass of ['shadow', 'railDark', 'railSide', 'railTop', 'track', 'chevrons']) drawBeltPass(c, r, b, pass);
-    ctx.restore();
-  }
-
-  // =========================================================================
-  // 3D MACHINES (Kiln, Hopper, Logger, Drill, Smelter, Refiner, Assembler, Cryo Forge, Splitter, Merger, Storage, Coal Gen, Geo)
-  // =========================================================================
-  function drawArrow(c, r, dir, inward, color, alpha = 0.9) {
-    const d = DIRS[dir];
-    const p1 = gridToWorld(c + 0.5 + d.dc * (inward ? 0.72 : 0.35), r + 0.5 + d.dr * (inward ? 0.72 : 0.35), 16);
-    const p2 = gridToWorld(c + 0.5 + d.dc * (inward ? 0.35 : 0.72), r + 0.5 + d.dr * (inward ? 0.35 : 0.72), 16);
-    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-    const pt = inward ? p1 : p2;
-    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(pt.x, pt.y); ctx.rotate(ang);
-    ctx.fillStyle = color; ctx.strokeStyle = '#0d2236'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -5.5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5.5); ctx.closePath();
-    ctx.fill(); ctx.stroke(); ctx.restore();
-  }
-
-  function drawMachineOutputPort(b, ghost) {
-    const def = BUILDINGS[b.type];
-    if (!def.output && !def.recipes && b.type !== 'storage') return;
-    const d = DIRS[b.dir];
-    drawIsoBox(b.col + 0.5 + d.dc * 0.44, b.row + 0.5 + d.dr * 0.44, d.dc ? 0.1 : 0.18, d.dr ? 0.1 : 0.18, 4, 13, '#63cbff', '#1e8be6', '#0f5699', '#0b3c6e');
-    const sel = state.selectedTile && state.selectedTile.col === b.col && state.selectedTile.row === b.row;
-    if (!ghost && (sel || state.tool !== 'select')) drawArrow(b.col, b.row, b.dir, false, '#5eff7d', sel ? 0.95 : 0.72);
-  }
-
-  function drawStatusBadge(x, y, b) {
-    const col = b.statusLed === 'block' ? '#ff5555' : b.statusLed === 'warn' ? '#ffbe33' : '#3ee660';
-    ctx.fillStyle = col; ctx.strokeStyle = '#0f2238'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-
-  function drawLevelBadge(x, y, lv, shards) {
-    if (lv <= 1 && !shards) return;
-    ctx.save();
-    if (lv > 1) {
-      ctx.fillStyle = lv === 3 ? '#ffbe2e' : '#ffd866'; ctx.strokeStyle = '#5c3800'; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.roundRect(x - 13, y - 7, 26, 14, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2e1800'; ctx.font = '900 9px ui-rounded, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`Lv${lv}`, x, y);
-    }
-    if (shards > 0) {
-      const sy = lv > 1 ? y - 14 : y;
-      ctx.fillStyle = '#47e0ff'; ctx.strokeStyle = '#093c59'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(x - 14, sy - 6.5, 28, 13, 6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#072a40'; ctx.font = '900 8.5px ui-rounded, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`⚡${100 + shards * 50}%`, x, sy);
-    }
-    ctx.restore();
-  }
-
-  function drawMachine(b, ghost = false) {
-    const c = b.col + 0.5, r = b.row + 0.5;
-    const base = gridToWorld(c, r, 0);
-    const popScale = ghost ? 1 : (1 + Math.sin(b.justPlaced * Math.PI) * 0.14);
-    const isLifted = !ghost && state.movingFrom && state.movingFrom.col === b.col && state.movingFrom.row === b.row;
-    ctx.save();
-    if (ghost) ctx.globalAlpha = 0.65;
-    else if (isLifted) ctx.globalAlpha = 0.34;
-    if (popScale !== 1) { ctx.translate(base.x, base.y); ctx.scale(popScale, popScale); ctx.translate(-base.x, -base.y); }
-
-    // Overclock cyan aura ring
-    if (!ghost && b.shards > 0) {
-      ctx.strokeStyle = `rgba(71, 224, 255, ${0.48 + Math.sin(state.time * 6) * 0.25})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(base.x, base.y + 1, 36, 19, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-
-    // Contact shadow
-    ctx.fillStyle = 'rgba(20,30,46,0.24)'; ctx.beginPath(); ctx.ellipse(base.x + 2, base.y + 4, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
-    drawMachineOutputPort(b, ghost);
-
-    const trim = b.level >= 2 ? '#f5b82e' : '#2190eb';
-    const topT = b.level >= 2 ? '#ffe07a' : '#63cbff';
-
-    if (b.type === 'logger') {
-      drawIsoBox(c, r, 0.43, 0.43, 0, 9, '#dfe9f5', '#a7bfd6', '#7e9cb8', 'rgba(40,65,92,0.35)');
-      drawIsoBox(c - 0.08, r - 0.08, 0.28, 0.28, 9, 32, topT, trim, '#125e9e', 'rgba(15,45,80,0.4)');
-      const sp = gridToWorld(c + 0.08, r + 0.12, 22);
-      ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(b.anim * 2.6);
-      ctx.fillStyle = '#dce8f5'; ctx.strokeStyle = '#627c99'; ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      for (let i = 0; i < 20; i++) {
-        const rr = i % 2 === 0 ? 12 : 8.5, a = (i / 20) * Math.PI * 2;
-        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2c415c'; ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      const lp = gridToWorld(c - 0.12, r - 0.1, 35); drawItem('log', lp.x, lp.y, 0.9, -0.3);
-      drawStatusBadge(base.x + 20, base.y - 36, b); drawLevelBadge(base.x, base.y - 52, b.level, b.shards);
-    } else if (b.type === 'kiln') {
-      drawIsoBox(c, r, 0.45, 0.45, 0, 7, '#d9e6f2', '#9fb8d1', '#7793b0', 'rgba(40,65,92,0.35)');
-      drawIsoBox(c - 0.18, r - 0.16, 0.08, 0.08, 7, 23, '#9fb7cf', '#6e8ba8', '#4f6d8a');
-      drawIsoBox(c + 0.18, r - 0.16, 0.08, 0.08, 7, 23, '#9fb7cf', '#6e8ba8', '#4f6d8a');
-      const kd = DIRS[b.dir];
-      const back = gridToWorld(c - kd.dc * 0.22, r - kd.dr * 0.22, 34);
-      const front = gridToWorld(c + kd.dc * 0.18, r + kd.dr * 0.18, 25);
-      const dx = front.x - back.x, dy = front.y - back.y, ang = Math.atan2(dy, dx), len = Math.hypot(dx, dy);
-      ctx.save(); ctx.translate(back.x, back.y); ctx.rotate(ang);
-      const rad = 22;
-      const kilnFrontFacing = getDepth(c + kd.dc * 0.18, r + kd.dr * 0.18) >= getDepth(c - kd.dc * 0.22, r - kd.dr * 0.22);
-      const dg = ctx.createLinearGradient(0, -rad, 0, rad);
-      dg.addColorStop(0, '#fff'); dg.addColorStop(0.28, '#e3effa'); dg.addColorStop(0.75, '#aec6de'); dg.addColorStop(1, '#7f9cb8');
-      const cg = ctx.createLinearGradient(0, -rad - 2, 0, rad + 2);
-      cg.addColorStop(0, b.level >= 2 ? '#ffe07a' : '#66ceff'); cg.addColorStop(0.45, b.level >= 2 ? '#f5a623' : '#1f8ce8'); cg.addColorStop(1, b.level >= 2 ? '#a66000' : '#0d5091');
-      if (kilnFrontFacing) {
-        ctx.fillStyle = dg; ctx.strokeStyle = '#6d8aa6'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.42, rad, 0, Math.PI * 0.5, Math.PI * 1.5);
-        ctx.lineTo(len, -rad); ctx.lineTo(len, rad); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#edf5fc'; ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.42, rad, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = cg; ctx.beginPath();
-        ctx.ellipse(len - 5, 0, rad * 0.46, rad + 2.5, 0, -Math.PI / 2, Math.PI / 2);
-        ctx.lineTo(len + 6, rad + 2.5); ctx.lineTo(len + 6, -rad - 2.5); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#123e6b';
-        for (let i = 0; i < 6; i++) {
-          const a = b.anim * 0.9 + (i * Math.PI) / 3, sy = Math.sin(a) * (rad + 0.5);
-          if (Math.cos(a) > -0.25) { ctx.beginPath(); ctx.roundRect(len - 3, sy - 2.6, 7, 4.8, 2); ctx.fill(); }
+      if (state.tool === 'move' && state.movingFrom) {
+        const b = state.movingFrom.building;
+        // 3D dashed-style tether beam
+        const sx = state.movingFrom.col + 0.5, sz = state.movingFrom.row + 0.5;
+        const dx = col + 0.5 - sx, dz = row + 0.5 - sz, len = Math.hypot(dx, dz);
+        if (len > 0.1) {
+          drawM(MESH.box, sx + dx * 0.5, 0.35, sz + dz * 0.5, 0.06, 0.06, len, '#63f0ff', { ry: Math.atan2(dx, dz), unlit: true, alpha: 0.85 });
         }
-        ctx.fillStyle = '#162038'; ctx.beginPath(); ctx.ellipse(len + 5, 0, rad * 0.42, rad - 1.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = b.level >= 2 ? '#ffd266' : '#6ed0ff'; ctx.lineWidth = 3.2; ctx.stroke();
-        for (let i = 0; i < 6; i++) {
-          const a = b.anim * 1.15 + i * 1.05, rr = 5 + (i % 2) * 7.5;
-          ctx.fillStyle = i % 2 === 0 ? '#2f3f70' : '#1b2442'; ctx.strokeStyle = '#5f78bd'; ctx.lineWidth = 0.8;
-          ctx.beginPath(); ctx.ellipse(len + 5 + Math.cos(a) * rr * 0.34, Math.sin(a) * rr, 3.6, 4.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const g = createBuilding(b.type, col, row, state.buildDir);
+        g.level = b.level; g.shards = b.shards || 0;
+        if (BUILDINGS[b.type].isBelt) drawBelt3D(col, row, g, true);
+        else drawMachine3D(g, true);
+      } else if (BUILDINGS[state.tool]) {
+        const g = createBuilding(state.tool, col, row, state.buildDir);
+        if (BUILDINGS[state.tool].isBelt) drawBelt3D(col, row, g, true);
+        else drawMachine3D(g, true);
+      }
+    }
+  }
+
+  function drawScenePass(includeTransparent) {
+    drawEnvironment3D();
+
+    // Active belts & machines & entities
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (!b) continue;
+      if (BUILDINGS[b.type].isBelt) {
+        drawBelt3D(c, r, b, false);
+        for (const it of b.beltItems) {
+          const p = evalBeltPos3D(c, r, b, it.t, it.fromDir);
+          drawItem3D(it.type, p.x, p.y, p.z, 1.0, p.yaw);
         }
       } else {
-        // Rear view: draw far blue collar first, then solid white drum body, then sealed rear cap facing viewer
-        ctx.fillStyle = cg; ctx.strokeStyle = '#0d5091'; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.ellipse(len, 0, rad * 0.46, rad + 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = dg; ctx.strokeStyle = '#6d8aa6'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.ellipse(len, 0, rad * 0.42, rad, 0, -Math.PI * 0.5, Math.PI * 0.5);
-        ctx.lineTo(0, rad); ctx.lineTo(0, -rad); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#edf5fc'; ctx.strokeStyle = '#6d8aa6'; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.42, rad, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#9bb6d1';
-        ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.16, rad * 0.38, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#52708f';
-        ctx.beginPath(); ctx.ellipse(0, 0, rad * 0.08, rad * 0.19, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-      drawIsoBox(c - kd.dc * 0.24, r - kd.dr * 0.24, 0.14, 0.14, 38, 49, '#5ec6ff', '#2295eb', '#1263a8');
-      drawStatusBadge(base.x + 24, base.y - 46, b); drawLevelBadge(base.x, base.y - 62, b.level, b.shards);
-    } else if (b.type === 'drill') {
-      drawIsoBox(c, r, 0.42, 0.42, 0, 8, '#cfe2f5', '#93b1cf', '#6e8ead');
-      const top = gridToWorld(c, r, 54);
-      for (const cn of [gridToWorld(c - 0.3, r - 0.3, 8), gridToWorld(c + 0.3, r - 0.3, 8), gridToWorld(c + 0.3, r + 0.3, 8), gridToWorld(c - 0.3, r + 0.3, 8)]) {
-        ctx.strokeStyle = '#254261'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(cn.x, cn.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        ctx.strokeStyle = topT; ctx.lineWidth = 2.2; ctx.stroke();
-      }
-      const bob = Math.sin(b.anim * 5) * 3, dy = base.y - 10 + bob;
-      ctx.fillStyle = '#cbe7ff'; ctx.strokeStyle = '#3b648f'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(base.x - 10, dy - 30); ctx.lineTo(base.x + 10, dy - 30); ctx.lineTo(base.x, dy); ctx.closePath(); ctx.fill(); ctx.stroke();
-      drawIsoCylinder(top.x, top.y + 4, 15, 8, 12, trim, '#115491', topT, '#0d3f70');
-      drawStatusBadge(base.x + 20, base.y - 54, b); drawLevelBadge(base.x, base.y - 70, b.level, b.shards);
-    } else if (b.type === 'smelter') {
-      drawIsoBox(c, r, 0.45, 0.45, 0, 9, '#d8e6f2', '#9cb4cc', '#7791ad');
-      drawIsoCylinder(base.x, base.y - 9, 27, 14, 28, '#e8f1fa', '#9cb6d1', '#f7fbff', '#6d8aa8');
-      drawIsoCylinder(base.x, base.y - 20, 28.5, 14.8, 7, trim, '#115491', topT);
-      const glow = 0.78 + Math.sin(state.time * 8 + b.col) * 0.22;
-      ctx.fillStyle = `rgba(255,130,30,${glow})`; ctx.strokeStyle = '#4a2208'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(base.x - 10, base.y - 23, 20, 14, [8, 8, 2, 2]); ctx.fill(); ctx.stroke();
-      drawIsoCylinder(base.x - 11, base.y - 36, 7.5, 4, 20, '#d5e4f2', '#8fa9c4', '#31445c', '#54718f');
-      drawIsoCylinder(base.x + 11, base.y - 34, 6.5, 3.5, 16, '#d5e4f2', '#8fa9c4', '#31445c', '#54718f');
-      drawStatusBadge(base.x + 24, base.y - 44, b); drawLevelBadge(base.x, base.y - 68, b.level, b.shards);
-    } else if (b.type === 'refiner') {
-      drawIsoBox(c, r, 0.45, 0.45, 0, 10, '#dcecf7', '#9bb8d4', '#7292b0');
-      drawIsoBox(c, r, 0.36, 0.36, 10, 32, '#eaf6ff', '#2898d4', '#16608a', '#0c3e59');
-      // Dual spinning cyan/copper coils
-      const glow = 0.65 + Math.sin(b.anim * 2) * 0.3;
-      drawIsoCylinder(base.x - 10, base.y - 24, 9, 4.8, 18, '#ff9d3b', '#b85c0b', '#ffe0a3', '#7a3b00');
-      drawIsoCylinder(base.x + 10, base.y - 24, 9, 4.8, 18, '#47e0ff', '#138ab5', `rgba(220,252,255,${glow})`, '#0c526e');
-      drawStatusBadge(base.x + 22, base.y - 42, b); drawLevelBadge(base.x, base.y - 58, b.level, b.shards);
-    } else if (b.type === 'assembler') {
-      drawIsoBox(c, r, 0.46, 0.46, 0, 10, '#dceaf7', '#9bb5cf', '#738fad');
-      for (const [ox, oy] of [[-0.3, -0.3], [0.3, -0.3], [0.3, 0.3], [-0.3, 0.3]]) drawIsoBox(c + ox, r + oy, 0.1, 0.1, 10, 40, topT, trim, '#0f5696');
-      const sz = 20 + Math.abs(Math.sin(b.anim * 1.4)) * 13;
-      drawIsoBox(c, r, 0.24, 0.24, sz, sz + 7, '#50e3ff', '#1b9fd4', '#0e6d99');
-      drawIsoBox(c, r, 0.38, 0.38, 39, 48, '#f0f8ff', '#a8c6e3', '#7ba0c4', '#4d7196');
-      const tp = gridToWorld(c, r, 51);
-      ctx.fillStyle = '#38d2ff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 13, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      drawStatusBadge(base.x + 24, base.y - 48, b); drawLevelBadge(base.x, base.y - 68, b.level, b.shards);
-    } else if (b.type === 'cryoforge') {
-      // Tier 4 Hero Machine — glowing violet/cyan quantum forge!
-      drawIsoBox(c, r, 0.47, 0.47, 0, 12, '#e6ebff', '#8f98c7', '#616aa3', '#394070');
-      drawIsoCylinder(base.x, base.y - 12, 26, 13, 18, '#9f6bff', '#4f2499', '#d2b8ff', '#311463');
-      const lev = Math.sin(b.anim * 2.2) * 4;
-      const coreP = gridToWorld(c, r, 46 + lev);
-      ctx.fillStyle = 'rgba(71, 240, 255, 0.35)'; ctx.beginPath(); ctx.arc(coreP.x, coreP.y, 18, 0, Math.PI * 2); ctx.fill();
-      poly([{ x: coreP.x, y: coreP.y - 14 }, { x: coreP.x + 12, y: coreP.y }, { x: coreP.x, y: coreP.y + 12 }, { x: coreP.x - 12, y: coreP.y }], '#47f0ff', '#fff', 1.8);
-      drawStatusBadge(base.x + 24, base.y - 54, b); drawLevelBadge(base.x, base.y - 74, b.level, b.shards);
-    } else if (b.type === 'coalgen') {
-      drawIsoBox(c, r, 0.46, 0.46, 0, 10, '#dce4ed', '#95a5b8', '#6e7f94');
-      drawIsoBox(c - 0.1, r, 0.3, 0.36, 10, 32, '#ffd05c', '#e68c19', '#a65700', '#5e3100');
-      drawIsoCylinder(base.x + 14, base.y - 14, 9, 5, 36, '#4c5c70', '#293340', '#222a36', '#181e26');
-      // Fuel pips
-      const frac = Math.min(1, b.fuel / 10);
-      ctx.fillStyle = '#182433'; ctx.fillRect(base.x - 20, base.y - 38, 22, 6);
-      ctx.fillStyle = frac > 0.25 ? '#48f06a' : '#ff5a5a'; ctx.fillRect(base.x - 19, base.y - 37, 20 * frac, 4);
-      drawStatusBadge(base.x + 22, base.y - 52, b); drawLevelBadge(base.x, base.y - 68, b.level, 0);
-    } else if (b.type === 'geothermal') {
-      drawIsoBox(c, r, 0.47, 0.47, 0, 11, '#dbe8f5', '#8ca4bd', '#667f99');
-      drawIsoCylinder(base.x, base.y - 11, 24, 12, 34, '#3be0a6', '#168c64', '#b8ffe6', '#0c523b');
-      drawIsoCylinder(base.x, base.y - 45, 16, 8, 12, '#e6f5ff', '#8fb1cf', '#ffffff', '#537391');
-      // Rotating turbine ring
-      ctx.save(); ctx.translate(base.x, base.y - 57);
-      ctx.strokeStyle = '#ff9d3b'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 6, 0, b.anim, b.anim + Math.PI * 1.3); ctx.stroke();
-      ctx.restore();
-      drawLevelBadge(base.x, base.y - 72, b.level, 0);
-    } else if (b.type === 'storage') {
-      drawIsoBox(c, r, 0.45, 0.45, 0, 42, '#f0f6fc', '#2a96eb', '#135d9e', '#0d3f6e');
-      // Live vertical fill gauge on SW face
-      const frac = b.storeItems.length / 48;
-      ctx.fillStyle = '#0e2945'; ctx.fillRect(base.x - 18, base.y - 34, 10, 26);
-      ctx.fillStyle = frac > 0.8 ? '#ffbe44' : '#47f0ff';
-      ctx.fillRect(base.x - 16, base.y - 10 - 22 * frac, 6, 22 * frac);
-      ctx.fillStyle = '#fff'; ctx.font = '900 10px ui-rounded, sans-serif';
-      ctx.textAlign = 'center'; ctx.fillText(`${b.storeItems.length}`, base.x + 8, base.y - 42);
-    } else if (b.type === 'splitter') {
-      drawIsoBox(c, r, 0.42, 0.42, 0, 14, '#dfe9f5', '#2a96eb', '#1462a6', 'rgba(15,48,82,0.4)');
-      drawIsoBox(c, r, 0.32, 0.32, 14, 21, '#5ec6ff', '#1f88e5', '#0f5291');
-      drawArrow(b.col, b.row, (b.dir + 2) & 3, true, '#5eff7d', 0.92);
-      for (const od of [b.dir, (b.dir + 1) & 3, (b.dir + 3) & 3]) drawArrow(b.col, b.row, od, false, '#ffffff', 0.92);
-    } else if (b.type === 'merger') {
-      drawIsoBox(c, r, 0.42, 0.42, 0, 14, '#ffe9d6', '#f28b1d', '#b05a00', 'rgba(80,40,10,0.4)');
-      drawIsoBox(c, r, 0.32, 0.32, 14, 21, '#ffd06b', '#f28b1d', '#b05a00');
-      drawArrow(b.col, b.row, b.dir, false, '#5eff7d', 0.95);
-      for (const id of [(b.dir + 2) & 3, (b.dir + 1) & 3, (b.dir + 3) & 3]) drawArrow(b.col, b.row, id, true, '#ffffff', 0.9);
-    } else if (b.type === 'hopper') {
-      const drawHopperTray = () => {
-        drawIsoBox(c, r - 0.14, 0.46, 0.34, 0, 7, '#e3e8ed', '#9fb3c9', '#7b93ad', '#5a738e');
-        drawIsoDiamond(c, r - 0.14, 0.39, 0.27, 7.2, '#cfd8e3', '#8ca4bd', 1.2);
-        for (let i = 0; i < Math.min(b.hopperPile.length, 16); i++) {
-          const layer = Math.floor(i / 6), idx = i % 6;
-          const ip = gridToWorld(c + ((idx % 3) - 1) * 0.17 + layer * 0.04 - 0.03, r + (Math.floor(idx / 3) - 0.5) * 0.16 - 0.16, 10 + layer * 6.5);
-          drawItem(b.hopperPile[i], ip.x, ip.y, 0.92, (i * 0.5) % 1.2 - 0.6);
-        }
-      };
-      const drawHopperChute = () => {
-        drawIsoBox(c, r + 0.34, 0.42, 0.28, 6, 30, '#62c8ff', '#2295eb', '#1360a3', '#0e477a');
-        if (gridDeltaToWorld(0, 1).y > 0) {
-          poly([gridToWorld(c - 0.33, r + 0.63, 25), gridToWorld(c + 0.33, r + 0.63, 25), gridToWorld(c + 0.33, r + 0.63, 11), gridToWorld(c - 0.33, r + 0.63, 11)], '#103b66', '#8cd8ff', 2.2);
-        }
-      };
-      if (getDepth(c, r - 0.14) <= getDepth(c, r + 0.34)) { drawHopperTray(); drawHopperChute(); }
-      else { drawHopperChute(); drawHopperTray(); }
-      drawLevelBadge(base.x, base.y - 44, b.level, 0);
-    }
-
-    if (!ghost && b.outPile?.length > 0) {
-      const d = DIRS[b.dir];
-      for (let i = 0; i < b.outPile.length; i++) {
-        const ip = gridToWorld(c + d.dc * 0.42 + ((i % 2) - 0.5) * 0.15, r + d.dr * 0.42, 4 + Math.floor(i / 2) * 7);
-        drawItem(b.outPile[i], ip.x, ip.y, 0.86, 0);
+        drawMachine3D(b, false);
       }
     }
-    if (!ghost && b.statusMissing) {
-      const bp = gridToWorld(c, r, 66 + Math.sin(state.time * 4) * 3);
-      ctx.fillStyle = 'rgba(20,32,48,0.88)'; ctx.strokeStyle = '#ffcb66'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(bp.x, bp.y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      drawItem(b.statusMissing, bp.x, bp.y + 1, 0.68, 0);
-    }
-    if (ghost && BUILDINGS[b.type].rotatable && b.type !== 'splitter' && b.type !== 'merger') {
-      drawArrow(b.col, b.row, b.dir, false, '#5eff7d', 0.95);
-    }
-    ctx.restore();
-  }
+    for (const s of state.slugs) if (!s.collected && isSectorUnlocked(Math.floor(s.col), Math.floor(s.row))) drawSlug3D(s);
+    for (const cr of state.crates) drawCrate3D(cr);
+    for (const tr of state.trucks) drawTruck3D(tr);
+    for (const p of state.cashPiles) drawCashPile3D(p);
+    for (const w of state.workers) drawWorker3D(w);
 
-  // =========================================================================
-  // DECOR, SLUGS, CRATES, TRUCKS, WORKERS, CASH, FROST BARRIERS
-  // =========================================================================
-  function drawFenceLog(col, row) {
-    const p = gridToWorld(col, row, 0); if (!isVisible(p.x, p.y, 60)) return;
-    ctx.fillStyle = 'rgba(30,42,58,0.2)'; ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 2, 7.5, 4, 0, 0, Math.PI * 2); ctx.fill();
-    drawIsoCylinder(p.x, p.y, 6.2, 3.2, 23, '#e39638', '#a35613', '#f7cb8d', '#87430a');
-  }
-  function drawLamp(col, row) {
-    const p = gridToWorld(col, row, -3); if (!isVisible(p.x, p.y, 100)) return;
-    drawIsoCylinder(p.x, p.y, 3.5, 2, 46, '#4c6078', '#2c3a4c', '#5f7691');
-    const g = ctx.createRadialGradient(p.x, p.y - 48, 2, p.x, p.y - 48, 26);
-    g.addColorStop(0, 'rgba(255,244,180,0.9)'); g.addColorStop(1, 'rgba(255,210,110,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - 48, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff5b8'; ctx.beginPath(); ctx.arc(p.x, p.y - 48, 5, 0, Math.PI * 2); ctx.fill();
-  }
-  function drawPine(col, row, scale = 1) {
-    const p = gridToWorld(col, row, -2); if (!isVisible(p.x, p.y, 120)) return;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(scale, scale);
-    ctx.fillStyle = 'rgba(32,54,82,0.2)'; ctx.beginPath(); ctx.ellipse(4, 4, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
-    drawIsoCylinder(0, 0, 5.5, 3, 14, '#8f5b34', '#5c371c', '#a87043');
-    for (const t of [{ y: -12, w: 24, h: 24, c1: '#2e6f73', c2: '#1f4f52', snow: '#edf6ff' }, { y: -27, w: 19, h: 21, c1: '#3a8487', c2: '#276063', snow: '#f4f9ff' }, { y: -41, w: 13, h: 18, c1: '#489a9c', c2: '#317073', snow: '#fff' }]) {
-      poly([{ x: 0, y: t.y - t.h }, { x: -t.w, y: t.y }, { x: 0, y: t.y + 5 }], t.c1);
-      poly([{ x: 0, y: t.y - t.h }, { x: t.w, y: t.y }, { x: 0, y: t.y + 5 }], t.c2);
-      poly([{ x: 0, y: t.y - t.h }, { x: -t.w * 0.56, y: t.y - t.h * 0.42 }, { x: 0, y: t.y - t.h * 0.26 }, { x: t.w * 0.52, y: t.y - t.h * 0.42 }], t.snow);
-    }
-    ctx.restore();
-  }
-  function drawIceCrystal(col, row, scale = 1) {
-    const p = gridToWorld(col, row, -2); if (!isVisible(p.x, p.y, 100)) return;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(scale, scale);
-    poly([{ x: -12, y: 2 }, { x: -6, y: -20 }, { x: 2, y: -4 }, { x: 0, y: 5 }], '#a8dcff', '#78bce8', 0.8);
-    poly([{ x: -2, y: 3 }, { x: 7, y: -26 }, { x: 16, y: 0 }, { x: 6, y: 6 }], '#d4f0ff', '#8ac9f2', 0.8);
-    poly([{ x: 7, y: -26 }, { x: 16, y: 0 }, { x: 7, y: 2 }], '#ffffff');
-    ctx.restore();
-  }
-  function drawSlug(s) {
-    if (s.collected || !isSectorUnlocked(Math.floor(s.col), Math.floor(s.row))) return;
-    const p = gridToWorld(s.col, s.row, 6 + Math.sin(s.bob) * 3);
-    if (!isVisible(p.x, p.y, 80)) return;
-    const g = ctx.createRadialGradient(p.x, p.y - 4, 2, p.x, p.y - 4, 22);
-    g.addColorStop(0, s.color); g.addColorStop(1, 'rgba(71,224,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = s.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 6.5, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10px ui-rounded, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('💎', p.x, p.y - 16);
-  }
-  function drawCrate(cr) {
-    const p = gridToWorld(cr.col, cr.row, cr.z);
-    if (cr.z > 4) {
-      // Parachute
-      ctx.fillStyle = '#f5a623'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(p.x, p.y - 42, 22, Math.PI, 0); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(p.x - 18, p.y - 42); ctx.lineTo(p.x - 8, p.y - 12); ctx.moveTo(p.x + 18, p.y - 42); ctx.lineTo(p.x + 8, p.y - 12); ctx.stroke();
-    }
-    drawIsoBox(cr.col, cr.row, 0.3, 0.3, cr.z, cr.z + 20, '#ffcb52', '#e88b1a', '#b56106', '#693400');
-    const tp = gridToWorld(cr.col, cr.row, cr.z + 25);
-    ctx.fillStyle = '#fff'; ctx.font = '900 12px ui-rounded, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(cr.reward === 'shard' ? '💎' : '$', tp.x, tp.y);
-  }
-  function drawTruck(tr) {
-    const p = gridToWorld(tr.col, tr.row, -3); if (!isVisible(p.x, p.y, 160)) return;
-    const c = tr.col, r = tr.row, bedC = c + 0.28, cabC = c - 0.62;
-    const roadVec = gridDeltaToWorld(1, 0);
-    const roadAng = Math.atan2(roadVec.y, roadVec.x);
-    ctx.save();
-    ctx.fillStyle = 'rgba(18,28,42,0.34)';
-    ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 7, 66, 25, roadAng, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    if (!includeTransparent) return;
 
-    const wheelSide = gridDeltaToWorld(0, 1).y >= 0 ? 0.36 : -0.36;
-    const ribSide = wheelSide > 0 ? 0.375 : -0.375;
-    // Far-side rear wheel
-    const bw = gridToWorld(c + 0.5, r - wheelSide, 3);
-    ctx.fillStyle = '#151b26'; ctx.beginPath(); ctx.ellipse(bw.x, bw.y, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+    // Transparent pass (depth write off so overlapping translucent layers look silky!)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
 
-    const drawBed = () => {
-      drawIsoBox(bedC, r, 0.56, 0.37, 5, 27, '#ff8e3d', '#f06716', '#bf4b08', '#8a3402');
-      for (let s = -0.35; s <= 0.36; s += 0.23) {
-        const t1 = gridToWorld(bedC + s, r + ribSide, 8), t2 = gridToWorld(bedC + s, r + ribSide, 25);
-        ctx.strokeStyle = '#b84807'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.stroke();
-      }
-      poly([
-        gridToWorld(bedC - 0.48, r - 0.28, 27.5),
-        gridToWorld(bedC + 0.48, r - 0.28, 27.5),
-        gridToWorld(bedC + 0.48, r + 0.28, 27.5),
-        gridToWorld(bedC - 0.48, r + 0.28, 27.5),
-      ], '#b84909');
-      for (let i = 0; i < Math.min(tr.cargo.length, 16); i++) {
-        const layer = Math.floor(i / 6), idx = i % 6;
-        const ip = gridToWorld(bedC + ((idx % 3) - 1) * 0.25, r + (Math.floor(idx / 3) - 0.5) * 0.22, 28 + layer * 6.5);
-        drawItem(tr.cargo[i], ip.x, ip.y, 0.9, 0);
-      }
-    };
-    const drawCab = () => {
-      drawIsoBox(cabC, r, 0.31, 0.36, 5, 34, '#fff', '#e1edf7', '#b4c9df', '#7994b0');
-      drawIsoBox(cabC + 0.04, r, 0.26, 0.32, 34, 37, '#f7fbff', '#d6e5f2', '#adc3db', null);
-      // Side cab window on viewer-facing side
-      const sr = r + (wheelSide > 0 ? 0.365 : -0.365);
-      poly([
-        gridToWorld(cabC - 0.19, sr, 31),
-        gridToWorld(cabC + 0.12, sr, 31),
-        gridToWorld(cabC + 0.12, sr, 20),
-        gridToWorld(cabC - 0.19, sr, 20),
-      ], '#354961', '#c7dcf0', 1.1);
-      // Front windshield when cab nose (-col) faces viewer
-      if (gridDeltaToWorld(-1, 0).y > 0) {
-        poly([
-          gridToWorld(cabC - 0.315, r - 0.27, 31),
-          gridToWorld(cabC - 0.315, r + 0.27, 31),
-          gridToWorld(cabC - 0.315, r + 0.27, 18),
-          gridToWorld(cabC - 0.315, r - 0.27, 18),
-        ], '#354961', '#c7dcf0', 1.2);
-        // Warm headlights
-        for (const hr of [-0.21, 0.21]) {
-          const hl = gridToWorld(cabC - 0.32, r + hr, 12);
-          ctx.fillStyle = '#fff5b8'; ctx.beginPath(); ctx.arc(hl.x, hl.y, 3.2, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    };
-
-    if (getDepth(bedC, r) <= getDepth(cabC, r)) { drawBed(); drawCab(); }
-    else { drawCab(); drawBed(); }
-
-    for (const wc of [c - 0.58, c + 0.18, c + 0.62]) {
-      const ws = gridToWorld(wc, r + wheelSide, 3);
-      ctx.fillStyle = '#1b222e'; ctx.strokeStyle = '#0d121a'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.ellipse(ws.x, ws.y, 9.5, 10.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#9bb0c9'; ctx.beginPath(); ctx.ellipse(ws.x, ws.y, 4.4, 4.8, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    if (tr.state === 'loading') {
-      ctx.fillStyle = 'rgba(20,32,48,0.88)'; ctx.strokeStyle = '#ffbc5e'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.roundRect(p.x - 24, p.y - 70, 48, 19, 9); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 11px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${tr.cargo.length}/${tr.capacity}`, p.x, p.y - 60.5);
-    }
-  }
-  function drawCashPile(p) {
-    const w = gridToWorld(p.col, p.row, 2); if (!isVisible(w.x, w.y, 80)) return;
-    const bob = Math.sin(p.age * 3.8) * 2.5;
-    ctx.fillStyle = `rgba(60,230,95,${0.22 + Math.sin(p.age * 4) * 0.08})`;
-    ctx.beginPath(); ctx.ellipse(w.x, w.y + 3, 20, 10, 0, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < Math.min(p.count, 10); i++) drawItem('cash', w.x, w.y - i * 5 + bob * 0.35, 1.05, 0);
-    ctx.fillStyle = 'rgba(18,92,32,0.92)'; ctx.strokeStyle = '#99ffa8'; ctx.lineWidth = 1.4;
-    const ty = w.y - Math.min(p.count, 10) * 5 - 17 + bob;
-    ctx.beginPath(); ctx.roundRect(w.x - 21, ty - 9, 42, 17, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10.5px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`$${p.amount}`, w.x, ty);
-  }
-  function drawWorker(w) {
-    const p = gridToWorld(w.col, w.row, 0); if (!isVisible(p.x, p.y, 90)) return;
-    const bob = Math.abs(Math.sin(w.walkPhase)) * 4.5, leg = Math.sin(w.walkPhase) * 4.5;
-    ctx.save(); ctx.translate(p.x, p.y);
-    ctx.fillStyle = 'rgba(20,32,48,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 13, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6e472b';
-    ctx.beginPath(); ctx.ellipse(-4, -1 + leg * 0.45, 4.2, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(4, -1 - leg * 0.45, 4.2, 3, 0, 0, Math.PI * 2); ctx.fill();
-    const bg = ctx.createLinearGradient(-10, -24 - bob, 10, -4 - bob);
-    bg.addColorStop(0, '#5ac4ff'); bg.addColorStop(0.55, '#2597eb'); bg.addColorStop(1, '#1264a8');
-    ctx.fillStyle = bg; ctx.strokeStyle = '#0f3d66'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(-9.5, -21 - bob, 19, 19, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f2f7fc'; ctx.beginPath(); ctx.roundRect(-10, -6 - bob, 20, 4.2, 2); ctx.fill();
-    ctx.fillStyle = '#754929'; ctx.fillRect(-9.2, -11.5 - bob, 18.4, 2.5);
-    ctx.fillStyle = '#f5faff'; ctx.strokeStyle = '#89a7c7'; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.arc(0, -26 - bob, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2b9cf0'; ctx.beginPath(); ctx.arc(-w.dir * 2.2, -26.8 - bob, 8.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd6b5'; ctx.beginPath(); ctx.arc(w.dir * 2.4, -25.8 - bob, 5.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1c2838'; ctx.beginPath(); ctx.arc(w.dir * 4.2, -26.5 - bob, 1.1, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < w.carry.length; i++) {
-      const hr = (i + 1) / w.carry.length;
-      drawItem(w.carry[i], -w.dir * 10 + w.swayX * 18 * hr * hr, -15 - bob - i * 7.2, 0.96, w.swayX * 0.25 * hr);
-    }
-    if (w.isLead) {
-      ctx.fillStyle = state.manualTimer > 0 ? '#5eff7d' : '#73d4ff';
-      ctx.beginPath(); ctx.moveTo(0, -41 - bob); ctx.lineTo(-4, -46 - bob); ctx.lineTo(4, -46 - bob); ctx.closePath(); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function renderLockedSectors() {
+    // Locked sector translucent ice slabs & crystal walls
     for (const s of SECTORS) {
       if (state.unlockedSectors[s.id]) continue;
-      const a = gridToWorld(s.c0, s.r0, 4), b = gridToWorld(s.c1 + 1, s.r0, 4);
-      const c = gridToWorld(s.c1 + 1, s.r1 + 1, 4), d = gridToWorld(s.c0, s.r1 + 1, 4);
-      poly([a, b, c, d], 'rgba(186, 224, 250, 0.62)', 'rgba(255, 255, 255, 0.9)', 3);
-      // Crystalline ice crack lines
-      const mid = gridToWorld((s.c0 + s.c1 + 1) / 2, (s.r0 + s.r1 + 1) / 2, 6);
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(mid.x - 110, mid.y - 30); ctx.lineTo(mid.x, mid.y); ctx.lineTo(mid.x + 95, mid.y + 42);
-      ctx.moveTo(mid.x, mid.y); ctx.lineTo(mid.x - 50, mid.y + 52); ctx.stroke();
-
-      // Interactive Unlock Banner
-      const affordable = state.cash >= s.cost;
-      ctx.save();
-      ctx.fillStyle = affordable ? 'rgba(20, 96, 48, 0.94)' : 'rgba(24, 42, 68, 0.92)';
-      ctx.strokeStyle = affordable ? '#78ff8c' : '#9ed4ff';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.roundRect(mid.x - 108, mid.y - 29, 216, 56, 16); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 14px ui-rounded, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`🔓 ${s.name} — $${s.cost.toLocaleString()}`, mid.x, mid.y - 6);
-      ctx.fillStyle = affordable ? '#a9ffb8' : '#b8d7f5'; ctx.font = '700 11px ui-rounded, sans-serif';
-      ctx.fillText(s.desc, mid.x, mid.y + 14);
-      ctx.restore();
+      const w = s.c1 - s.c0 + 1, d = s.r1 - s.r0 + 1;
+      const cx = (s.c0 + s.c1 + 1) / 2, cz = (s.r0 + s.r1 + 1) / 2;
+      drawM(MESH.box, cx, 0.22, cz, w - 0.08, 0.44, d - 0.08, '#9fd5f7', { alpha: 0.56, spec: 0.85, shine: 72 });
+      drawM(MESH.box, cx, 0.45, cz, w - 0.2, 0.04, d - 0.2, '#ffffff', { alpha: 0.35, unlit: true });
+      // Corner crystalline ice ridge spikes
+      drawM(MESH.octa, cx - w * 0.28, 0.72, cz, 0.8, 1.35, 0.8, '#cdeeff', { alpha: 0.68, ry: 0.4, spec: 0.9 });
+      drawM(MESH.octa, cx + w * 0.26, 0.85, cz - 0.6, 0.9, 1.6, 0.9, '#e4f6ff', { alpha: 0.68, rz: 0.14, spec: 0.9 });
     }
+
+    drawHighlightsAndGhosts3D();
+
+    // 3D particles (sparks & rising smoke spheres)
+    for (const p of state.particles) {
+      const a = Math.max(0, p.life / p.maxLife);
+      if (p.kind === 'smoke') drawM(MESH.sphere, p.x, p.y, p.z, p.size, p.size * 0.9, p.size, p.color, { alpha: a * 0.62, unlit: true });
+      else drawM(MESH.box, p.x, p.y, p.z, p.size, p.size, p.size, p.color, { alpha: a, unlit: true });
+    }
+    // 3D falling arctic snowflakes
+    for (const sf of state.snowFlakes) {
+      drawM(MESH.sphere, sf.x, sf.y, sf.z, sf.r, sf.r, sf.r, '#ffffff', { alpha: 0.65, unlit: true });
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
 
-  // =========================================================================
-  // MAIN RENDER & MINIMAP
-  // =========================================================================
-  function render() {
-    renderEnvironment();
-    ctx.save();
-    ctx.translate(vw / 2, vh / 2); ctx.scale(state.zoom, state.zoom); ctx.translate(-state.camX, -state.camY);
+  // Crisp 2D Screen-Space Overlay (floating pills, badges, sector banners, popups)
+  function drawOverlay2D() {
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, vw, vh);
 
-    // Welded Conveyor Passes (culled)
-    const beltList = [];
-    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
-      const b = state.grid[r][c].building;
-      if (b && BUILDINGS[b.type].isBelt) {
-        const wp = gridToWorld(c + 0.5, r + 0.5, 6);
-        if (isVisible(wp.x, wp.y, 95)) beltList.push(b);
-      }
-    }
-    for (const pass of ['shadow', 'railDark', 'railSide', 'railTop', 'track', 'chevrons']) {
-      for (const b of beltList) drawBeltPass(b.col, b.row, b, pass);
-    }
-
-    // Unified Depth-Sorted Entities (rotation-invariant via getDepth)
-    const drawables = [];
-    for (const b of beltList) for (const it of b.beltItems) {
-      const pos = evalBeltPos(b.col, b.row, b, it.t, it.fromDir);
-      drawables.push({ depth: getDepth(pos.col, pos.row) + 0.12, fn: () => drawItem(it.type, pos.x, pos.y, 1.1, it.type === 'log' ? pos.angle * 0.45 : 0) });
-    }
-    for (const f of state.fences) drawables.push({ depth: getDepth(f.col, f.row), fn: () => drawFenceLog(f.col, f.row) });
-    for (const lm of state.lamps) drawables.push({ depth: getDepth(lm.col, lm.row) + 0.1, fn: () => drawLamp(lm.col, lm.row) });
-    for (const sp of state.snowProps) drawables.push({ depth: getDepth(sp.col, sp.row), fn: () => sp.kind === 'pine' ? drawPine(sp.col, sp.row, sp.scale) : drawIceCrystal(sp.col, sp.row, sp.scale) });
-    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
-      const b = state.grid[r][c].building;
-      if (b && !BUILDINGS[b.type].isBelt) {
-        const wp = gridToWorld(c + 0.5, r + 0.5, 16);
-        if (isVisible(wp.x, wp.y, 130)) drawables.push({ depth: getDepth(c + 0.5, r + 0.5), fn: () => drawMachine(b, false) });
-      }
-    }
-    for (const s of state.slugs) if (!s.collected) drawables.push({ depth: getDepth(s.col, s.row) + 0.15, fn: () => drawSlug(s) });
-    for (const cr of state.crates) drawables.push({ depth: getDepth(cr.col, cr.row) + 0.4, fn: () => drawCrate(cr) });
-    for (const tr of state.trucks) drawables.push({ depth: getDepth(tr.col, tr.row) + 0.35, fn: () => drawTruck(tr) });
-    for (const p of state.cashPiles) drawables.push({ depth: getDepth(p.col, p.row) + 0.25, fn: () => drawCashPile(p) });
-    for (const w of state.workers) drawables.push({ depth: getDepth(w.col, w.row) + 0.2, fn: () => drawWorker(w) });
-
-    drawables.sort((a, z) => a.depth - z.depth);
-    for (const d of drawables) d.fn();
-
-    // Locked sector frost barriers & unlock banners
-    renderLockedSectors();
-
-    // Helper for floating status pill directly above ghost
-    const drawGhostPill = (col, row, text, bg, border, txtCol = '#fff') => {
-      const gp = gridToWorld(col + 0.5, row + 0.5, 68);
-      ctx.save();
-      ctx.font = '900 11px ui-rounded, sans-serif';
-      const tw = ctx.measureText(text).width + 18;
-      ctx.fillStyle = bg; ctx.strokeStyle = border; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.roundRect(gp.x - tw / 2, gp.y - 11, tw, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = txtCol; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, gp.x, gp.y + 0.5);
-      ctx.restore();
+    const drawPill = (sx, sy, text, bg, border, fg = '#fff', fontSize = 11) => {
+      octx.save();
+      octx.font = `900 ${fontSize}px ui-rounded, -apple-system, sans-serif`;
+      const tw = octx.measureText(text).width + 16;
+      const th = fontSize + 10;
+      octx.fillStyle = bg; octx.strokeStyle = border; octx.lineWidth = 1.8;
+      octx.beginPath(); octx.roundRect(sx - tw / 2, sy - th / 2, tw, th, th / 2); octx.fill(); octx.stroke();
+      octx.fillStyle = fg; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      octx.fillText(text, sx, sy + 0.5);
+      octx.restore();
     };
 
-    // Ghost Preview, Move Tether & Status Pill
+    // Locked sector banners
+    for (const s of SECTORS) {
+      if (state.unlockedSectors[s.id]) continue;
+      const p = projectToScreen((s.c0 + s.c1 + 1) / 2, 0.9, (s.r0 + s.r1 + 1) / 2);
+      if (!p.visible) continue;
+      const affordable = state.cash >= s.cost;
+      octx.save();
+      octx.fillStyle = affordable ? 'rgba(18, 92, 46, 0.93)' : 'rgba(22, 40, 66, 0.91)';
+      octx.strokeStyle = affordable ? '#78ff8c' : '#9ed4ff';
+      octx.lineWidth = 2.4;
+      octx.beginPath(); octx.roundRect(p.x - 102, p.y - 26, 204, 52, 15); octx.fill(); octx.stroke();
+      octx.fillStyle = '#fff'; octx.font = '900 13px ui-rounded, sans-serif'; octx.textAlign = 'center';
+      octx.fillText(`🔓 ${s.name} — $${s.cost.toLocaleString()}`, p.x, p.y - 6);
+      octx.fillStyle = affordable ? '#a9ffb8' : '#b8d7f5'; octx.font = '700 10.5px ui-rounded, sans-serif';
+      octx.fillText(s.desc, p.x, p.y + 13);
+      octx.restore();
+    }
+
+    // Pure deposit 2x tags
+    for (const d of DEPOSITS) {
+      if (!d.pure || d.kind === 'geothermal' || !isSectorUnlocked(d.col, d.row) || state.grid[d.row][d.col].building) continue;
+      const p = projectToScreen(d.col + 0.5, 0.65, d.row + 0.5);
+      if (p.visible && p.depth < 32) {
+        octx.font = '900 9.5px ui-rounded, sans-serif'; octx.textAlign = 'center';
+        octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,30,45,0.85)'; octx.strokeText('2× PURE', p.x, p.y);
+        octx.fillStyle = '#ffe275'; octx.fillText('2× PURE', p.x, p.y);
+      }
+    }
+
+    // Cash pad "$" sign
+    const cpp = projectToScreen(CASH_PAD.col + 0.5, 0.08, CASH_PAD.row + 0.5);
+    if (cpp.visible && cpp.depth < 36) {
+      octx.font = '900 16px ui-rounded, sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      octx.fillStyle = 'rgba(255,255,255,0.92)'; octx.fillText('$', cpp.x, cpp.y);
+    }
+
+    // Machine badges (Lv / OC / missing item icon / Storage count)
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (!b || BUILDINGS[b.type].isBelt) continue;
+      if (b.level > 1 || b.shards > 0) {
+        const p = projectToScreen(c + 0.5, 1.38, r + 0.5);
+        if (p.visible && p.depth < 30) {
+          const txt = b.shards > 0 ? `${b.level > 1 ? `Lv${b.level} ` : ''}⚡${100 + b.shards * 50}%` : `Lv${b.level}`;
+          drawPill(p.x, p.y, txt, b.shards > 0 ? 'rgba(24, 152, 196, 0.92)' : 'rgba(245, 178, 35, 0.94)', '#fff', b.shards > 0 ? '#e8fcff' : '#2e1800', 9.5);
+        }
+      }
+      if (b.type === 'storage' && b.storeItems.length > 0) {
+        const p = projectToScreen(c + 0.5, 1.15, r + 0.5);
+        if (p.visible && p.depth < 28) drawPill(p.x, p.y, `${b.storeItems.length}/48`, 'rgba(14,42,72,0.86)', '#6ad4ff', '#fff', 9.5);
+      }
+      if (b.statusMissing) {
+        const p = projectToScreen(c + 0.5, 1.52 + Math.sin(state.time * 4) * 0.06, r + 0.5);
+        if (p.visible && p.depth < 28) {
+          drawPill(p.x, p.y, `Need ${ITEMS[b.statusMissing]?.name || b.statusMissing}`, 'rgba(24,34,50,0.88)', '#ffcb66', '#ffe49e', 9.5);
+        }
+      }
+    }
+
+    // Truck cargo badges
+    for (const tr of state.trucks) {
+      if (tr.state === 'loading') {
+        const p = projectToScreen(tr.col, 1.25, tr.row);
+        if (p.visible) drawPill(p.x, p.y, `${tr.cargo.length}/${tr.capacity}`, 'rgba(20,32,48,0.9)', '#ffbc5e', '#fff', 11);
+      }
+    }
+    // Cash pile amounts
+    for (const cp of state.cashPiles) {
+      const p = projectToScreen(cp.col, 0.35 + Math.min(cp.count, 10) * 0.09, cp.row);
+      if (p.visible) drawPill(p.x, p.y, `$${cp.amount}`, 'rgba(18,92,32,0.92)', '#99ffa8', '#fff', 10.5);
+    }
+    // Cryo Slug & Crate hints
+    for (const s of state.slugs) {
+      if (s.collected || !isSectorUnlocked(Math.floor(s.col), Math.floor(s.row))) continue;
+      const p = projectToScreen(s.col, 0.52 + Math.sin(s.bob) * 0.06, s.row);
+      if (p.visible && p.depth < 34) { octx.font = '900 13px sans-serif'; octx.textAlign = 'center'; octx.fillText('💎', p.x, p.y); }
+    }
+    for (const cr of state.crates) {
+      const p = projectToScreen(cr.col, cr.z / 52 + 0.68, cr.row);
+      if (p.visible) { octx.font = '900 14px sans-serif'; octx.textAlign = 'center'; octx.fillText(cr.reward === 'shard' ? '💎' : '$', p.x, p.y); }
+    }
+
+    // Ghost Placement Status Pill
     const previewTile = state.pendingPlace || state.hoverTile;
     if (previewTile && state.tool === 'move' && state.movingFrom) {
       const { col, row } = previewTile;
-      const src = gridToWorld(state.movingFrom.col + 0.5, state.movingFrom.row + 0.5, 16);
-      const dst = gridToWorld(col + 0.5, row + 0.5, 16);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(71, 224, 255, 0.85)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.moveTo(src.x, src.y); ctx.lineTo(dst.x, dst.y); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-      const b = state.movingFrom.building;
-      const g = createBuilding(b.type, col, row, state.buildDir);
-      g.level = b.level;
-      g.shards = b.shards || 0;
-      if (BUILDINGS[b.type].isBelt) { drawBelt(col, row, g, true); drawArrow(col, row, state.buildDir, false, '#6bff88', 0.9); }
-      else drawMachine(g, true);
-      const chk = canMoveTo(b, col, row);
-      if (chk.ok) drawGhostPill(col, row, chk.swap ? '⇄ Swap' : (chk.same ? 'Keep / Rotate' : '✓ Move'), 'rgba(12,68,94,0.92)', '#7af4ff');
-      else drawGhostPill(col, row, `✗ ${chk.reason}`, 'rgba(110,22,22,0.92)', '#ff8080');
+      const p = projectToScreen(col + 0.5, 1.38, row + 0.5);
+      const chk = canMoveTo(state.movingFrom.building, col, row);
+      if (chk.ok) drawPill(p.x, p.y, chk.swap ? '⇄ Swap' : (chk.same ? 'Keep / Rotate' : '✓ Move'), 'rgba(12,68,94,0.94)', '#7af4ff');
+      else drawPill(p.x, p.y, `✗ ${chk.reason}`, 'rgba(110,22,22,0.94)', '#ff8080');
     } else if (previewTile && BUILDINGS[state.tool]) {
       const { col, row } = previewTile;
       const def = BUILDINGS[state.tool];
-      const g = createBuilding(state.tool, col, row, state.buildDir);
-      if (def.isBelt) { drawBelt(col, row, g, true); drawArrow(col, row, state.buildDir, false, '#6bff88', 0.9); }
-      else drawMachine(g, true);
+      const p = projectToScreen(col + 0.5, 1.38, row + 0.5);
       const chk = canPlace(state.tool, col, row);
       if (chk.ok) {
         const curB = getTile(col, row)?.building;
         const cost = chk.replaceBelt && curB ? (def.cost - BUILDINGS[curB.type].cost) : def.cost;
-        if (state.cash < cost) {
-          drawGhostPill(col, row, `✗ Need $${cost}`, 'rgba(110,22,22,0.92)', '#ff8080');
-        } else if (state.pendingPlace) {
-          drawGhostPill(col, row, `✓ Tap again or Place ($${cost})`, 'rgba(16,96,42,0.94)', '#82ff9e');
-        } else {
-          drawGhostPill(col, row, chk.replaceBelt ? `✓ Upgrade +$${cost}` : `✓ $${cost}`, 'rgba(16,96,42,0.92)', '#82ff9e');
-        }
+        if (state.cash < cost) drawPill(p.x, p.y, `✗ Need $${cost}`, 'rgba(110,22,22,0.94)', '#ff8080');
+        else if (state.pendingPlace) drawPill(p.x, p.y, `✓ Tap again or Place ($${cost})`, 'rgba(16,96,42,0.95)', '#82ff9e');
+        else drawPill(p.x, p.y, chk.replaceBelt ? `✓ Upgrade +$${cost}` : `✓ $${cost}`, 'rgba(16,96,42,0.94)', '#82ff9e');
       } else if (chk.reason) {
         const existingBelt = def.isBelt && getTile(col, row)?.building && BUILDINGS[getTile(col, row).building.type].isBelt;
-        if (existingBelt) drawGhostPill(col, row, '↻ Tap to rotate belt', 'rgba(18,64,108,0.92)', '#7cd4ff');
-        else drawGhostPill(col, row, `✗ ${chk.reason}`, 'rgba(110,22,22,0.92)', '#ff8080');
+        if (existingBelt) drawPill(p.x, p.y, '↻ Tap to rotate belt', 'rgba(18,64,108,0.94)', '#7cd4ff');
+        else drawPill(p.x, p.y, `✗ ${chk.reason}`, 'rgba(110,22,22,0.94)', '#ff8080');
       }
     }
 
-    // World Particles & Popups
-    for (const p of state.particles) {
-      if (!isVisible(p.x, p.y, 40)) continue;
-      const a = Math.max(0, p.life / p.maxLife);
-      ctx.save(); ctx.globalAlpha = p.kind === 'smoke' ? a * 0.72 : a; ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // 3D Floating Popups (+$24, TIER 2!, Undo +$5)
+    for (const pop of state.popups) {
+      const p = projectToScreen(pop.x, pop.y, pop.z);
+      if (!p.visible) continue;
+      octx.save();
+      octx.globalAlpha = Math.min(1, pop.life * 1.4);
+      octx.font = '900 16px ui-rounded, sans-serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      octx.lineWidth = 4; octx.strokeStyle = 'rgba(14,26,40,0.88)'; octx.strokeText(pop.text, p.x, p.y);
+      octx.fillStyle = pop.color; octx.fillText(pop.text, p.x, p.y);
+      octx.restore();
     }
-    for (const p of state.popups) {
-      ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 1.4);
-      ctx.font = '900 16px ui-rounded, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(14,26,40,0.86)'; ctx.strokeText(p.text, p.x, p.y);
-      ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y); ctx.restore();
-    }
-    ctx.restore();
+  }
 
-    // Subtle screen-space drifting snow flurries
-    ctx.fillStyle = '#ffffff';
-    for (const sf of state.snowFlakes) {
-      ctx.globalAlpha = sf.a;
-      ctx.beginPath(); ctx.arc(sf.x * vw, sf.y * vh, sf.r, 0, Math.PI * 2); ctx.fill();
+  function render() {
+    if (!gl) return;
+    updateCameraMatrices();
+
+    // Pass 1: Real-time Directional Shadow Map (WebGL2)
+    if (shadowSupported && shadowFBO && shadowProg) {
+      inShadowPass = true;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+      gl.viewport(0, 0, SHADOW_RES, SHADOW_RES);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(shadowProg);
+      gl.uniformMatrix4fv(GL_LOC.shLightVP, false, mLightVP);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(2.0, 2.0);
+      drawScenePass(false);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      inShadowPass = false;
     }
-    ctx.globalAlpha = 1;
+
+    // Pass 2: Main 3D Scene
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.84, 0.90, 0.96, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // Sky gradient dome behind everything
+    gl.depthMask(false);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(skyProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, MESH.skyQuad);
+    gl.vertexAttribPointer(GL_LOC.skyPos, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(GL_LOC.skyPos);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+
+    // Main shaded 3D world
+    gl.useProgram(mainProg);
+    gl.uniformMatrix4fv(GL_LOC.uVP, false, mVP);
+    gl.uniformMatrix4fv(GL_LOC.uLightVP, false, mLightVP);
+    gl.uniform3f(GL_LOC.uLightDir, LIGHT_DIR[0], LIGHT_DIR[1], LIGHT_DIR[2]);
+    gl.uniform3f(GL_LOC.uCamPos, camEye.x, camEye.y, camEye.z);
+    gl.uniform3f(GL_LOC.uFogColor, 0.79, 0.87, 0.95);
+    gl.uniform1f(GL_LOC.uFogStart, 34.0);
+    gl.uniform1f(GL_LOC.uFogEnd, 78.0);
+    gl.uniform1f(GL_LOC.uTime, state.time);
+    gl.uniform1f(GL_LOC.uStrongGrid, state.tool !== 'select' ? 1.0 : 0.0);
+    if (shadowSupported && shadowTex) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+      gl.uniform1i(GL_LOC.uShadowMap, 0);
+      gl.uniform1f(GL_LOC.uUseShadow, 1.0);
+    } else {
+      gl.uniform1f(GL_LOC.uUseShadow, 0.0);
+    }
+    drawScenePass(true);
+
+    // Pass 3: Razor-sharp 2D floating badges, pills & popups
+    drawOverlay2D();
   }
 
   function renderMinimap() {
@@ -3517,52 +4162,42 @@
     const mw = mmCanvas.width, mh = mmCanvas.height;
     const cw = mw / GRID_W, ch = mh / GRID_H;
     mmCtx.fillStyle = '#d5af9b'; mmCtx.fillRect(0, 0, mw, mh);
-
-    // Locked sectors
     for (const s of SECTORS) {
       if (!state.unlockedSectors[s.id]) {
         mmCtx.fillStyle = 'rgba(165, 212, 245, 0.85)';
         mmCtx.fillRect(s.c0 * cw, s.r0 * ch, (s.c1 - s.c0 + 1) * cw, (s.r1 - s.r0 + 1) * ch);
       }
     }
-    // Deposits
     for (const d of DEPOSITS) {
       mmCtx.fillStyle = d.kind === 'timber' ? '#c97428' : d.kind === 'copper' ? '#e88342' : d.kind === 'quartz' ? '#b069ff' : d.kind === 'geothermal' ? '#2ed496' : '#4a85bf';
       mmCtx.fillRect(d.col * cw, d.row * ch, cw, ch);
     }
-    // Buildings
     for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
       const b = state.grid[r][c].building;
       if (!b) continue;
       mmCtx.fillStyle = BUILDINGS[b.type].isBelt ? '#1e8be6' : b.type === 'hopper' ? '#47f0ff' : b.type === 'coalgen' || b.type === 'geothermal' ? '#ffbe33' : '#f2f7ff';
       mmCtx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
     }
-    // Trucks
     mmCtx.fillStyle = '#ff6a1a';
     for (const tr of state.trucks) mmCtx.fillRect(Math.max(0, tr.col) * cw - 2, Math.min(GRID_H - 1, tr.row - 1) * ch, 5, 4);
-    // Sector borders
     mmCtx.strokeStyle = 'rgba(255,255,255,0.65)'; mmCtx.lineWidth = 1;
     mmCtx.beginPath(); mmCtx.moveTo(13 * cw, 0); mmCtx.lineTo(13 * cw, mh); mmCtx.moveTo(0, 8 * ch); mmCtx.lineTo(mw, 8 * ch); mmCtx.stroke();
-    // Rotated viewport quad indicator
-    const corners = [
-      screenToWorld(0, 0),
-      screenToWorld(vw, 0),
-      screenToWorld(vw, vh),
-      screenToWorld(0, vh),
-    ].map(pt => worldToGrid(pt.x, pt.y));
-    mmCtx.strokeStyle = '#ffeb55'; mmCtx.lineWidth = 1.8;
-    mmCtx.beginPath();
-    corners.forEach((gc, idx) => {
-      const mx = Math.max(1, Math.min(mw - 1, gc.col * cw));
-      const my = Math.max(1, Math.min(mh - 1, gc.row * ch));
-      if (idx === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
-    });
-    mmCtx.closePath(); mmCtx.stroke();
+
+    // True 3D camera frustum footprint projected onto y=0!
+    updateCameraMatrices();
+    const pts = [[0,0],[vw,0],[vw,vh],[0,vh]].map(([sx, sy]) => rayPlaneHit(screenToRay(sx, sy), 0));
+    if (pts.every(Boolean)) {
+      mmCtx.strokeStyle = '#ffeb55'; mmCtx.lineWidth = 1.8;
+      mmCtx.beginPath();
+      pts.forEach((h, i) => {
+        const mx = Math.max(1, Math.min(mw - 1, h.x * cw));
+        const my = Math.max(1, Math.min(mh - 1, h.z * ch));
+        if (i === 0) mmCtx.moveTo(mx, my); else mmCtx.lineTo(mx, my);
+      });
+      mmCtx.closePath(); mmCtx.stroke();
+    }
   }
 
-  // =========================================================================
-  // HUD, CATEGORIZED BUILD DOCK, INSPECTOR & ANALYTICS
-  // =========================================================================
   function getIconSVG(id) {
     const m = {
       select: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#dcecff" stroke-width="2.2"><path d="M5 3l14 9-7 1.5L9 20z" fill="rgba(220,236,255,0.2)"/></svg>`,
@@ -3625,7 +4260,8 @@
     state.isAimingBuild = false;
     state.dirLockedByUser = false;
     state.tool = tool;
-    canvas.className = tool === 'delete' ? 'mode-delete' : (tool === 'select' ? '' : 'mode-build');
+    if (tool !== 'select' && state.orbitMode) { state.orbitMode = false; document.getElementById('orbitModeBtn')?.classList.remove('orbit-on'); }
+    canvas.className = tool === 'delete' ? 'mode-delete' : (tool === 'select' ? (state.orbitMode ? 'mode-orbit' : '') : 'mode-build');
     if (tool !== 'select') { state.selectedTile = null; updateInspector(); }
     updateRotateBar();
     document.querySelectorAll('#buildDock .dock-item').forEach(b => b.classList.toggle('active', b.dataset.id === tool));
@@ -3773,32 +4409,30 @@
     document.getElementById('statsItemsList').innerHTML = rows.length ? rows.join('') : '<div class="recipe-row">Ship some goods to populate live throughput!</div>';
   }
 
+
+
   // =========================================================================
-  // INPUT, MULTI-TOUCH, BELT DRAG, EYEDROPPER & MINIMAP
+  // 3D RAYCAST PICKING, FREE ORBIT, BELT DRAG, TOUCH & MINIMAP
   // =========================================================================
   function getTileFromPointer(sx, sy, touchAimOffset = false) {
     const rect = canvas.getBoundingClientRect();
     const oy = touchAimOffset ? -34 : 0;
-    const w = screenToWorld(sx - rect.left, sy - rect.top + oy);
-    const g = worldToGrid(w.x, w.y);
-    return { col: Math.floor(g.col), row: Math.floor(g.row), w };
+    const ray = screenToRay(sx - rect.left, sy - rect.top + oy);
+    const hit = rayPlaneHit(ray, 0);
+    if (!hit) return { col: -999, row: -999, ray, w: null };
+    return { col: hit.col, row: hit.row, ray, w: hit };
   }
 
-  function pickBuildingAt(col, row, wx, wy) {
-    const hits = [];
-    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
-      const tc = col + dc, tr = row + dr, tile = getTile(tc, tr);
-      if (tile && tile.building && !BUILDINGS[tile.building.type].isBelt) {
-        const base = gridToWorld(tc + 0.5, tr + 0.5, 0);
-        if (Math.abs(wx - base.x) < 32 && wy <= base.y + 8 && wy >= base.y - 66) {
-          hits.push({ tile, depth: getDepth(tc + 0.5, tr + 0.5) });
-        }
-      }
+  function pickBuilding3D(ray, col, row) {
+    let bestTile = null, bestT = 1e9;
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (!b || BUILDINGS[b.type].isBelt) continue;
+      const h = (b.type === 'drill' || b.type === 'geothermal' || b.type === 'cryoforge') ? 1.3 : (b.type === 'hopper' ? 0.72 : 1.05);
+      const t = rayAABB(ray, c + 0.04, 0, r + 0.04, c + 0.96, h, r + 0.96);
+      if (t !== null && t < bestT) { bestT = t; bestTile = state.grid[r][c]; }
     }
-    if (hits.length > 0) {
-      hits.sort((a, b) => b.depth - a.depth);
-      return hits[0].tile;
-    }
+    if (bestTile) return bestTile;
     const direct = getTile(col, row);
     return (direct && direct.building) ? direct : null;
   }
@@ -3841,11 +4475,14 @@
   }
 
   const activePointers = new Map();
-  let pinchDist = 0, pinchZoom = 1, pinchMid = { x: 0, y: 0 }, pinchCam = { x: 0, y: 0 };
+  let pinchDist = 0, pinchCamDist = 17, pinchAngle = 0, pinchYaw = 0, pinchMid = { x: 0, y: 0 }, pinchPitch = 0.68;
+  let orbitStart = { x: 0, y: 0, yaw: 0, pitch: 0 };
+  let panGrab = null;
+
   function resetPointerState() {
     activePointers.clear(); pinchDist = 0;
-    state.isPanning = false; state.isDraggingBelt = false; state.isDraggingDelete = false;
-    state.isAimingBuild = false; state.lastBeltTile = null;
+    state.isPanning = false; state.isOrbiting = false; state.isDraggingBelt = false; state.isDraggingDelete = false;
+    state.isAimingBuild = false; state.lastBeltTile = null; panGrab = null;
     state.tappedExistingBelt = null; state.beltDragCount = 0;
     canvas.classList.remove('panning');
   }
@@ -3854,10 +4491,7 @@
     if (!state.pendingPlace || !BUILDINGS[state.tool]) return false;
     const { col, row } = state.pendingPlace;
     const chk = canPlace(state.tool, col, row);
-    if (!chk.ok) {
-      if (chk.reason) { SFX.err(); addToast(chk.reason); }
-      return false;
-    }
+    if (!chk.ok) { if (chk.reason) { SFX.err(); addToast(chk.reason); } return false; }
     if (placeBuilding(state.tool, col, row, state.buildDir)) {
       state.pendingPlace = null;
       state.dirLockedByUser = false;
@@ -3869,73 +4503,64 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     SFX.unlock();
-    if (e.button === 2) { setTool('select'); return; }
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 2) {
       const pts = Array.from(activePointers.values());
       pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      pinchZoom = state.targetZoom;
+      pinchCamDist = state.targetDist;
+      pinchAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      pinchYaw = state.targetYaw;
+      pinchPitch = state.targetPitch;
       pinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
-      pinchCam = { x: state.camX, y: state.camY };
-      state.isPanning = false; state.isDraggingBelt = false; state.isDraggingDelete = false;
-      state.isAimingBuild = false; state.didDrag = true;
+      state.isPanning = false; state.isOrbiting = false; state.isDraggingBelt = false;
+      state.isDraggingDelete = false; state.isAimingBuild = false; state.didDrag = true;
       return;
     }
     if (activePointers.size > 2) return;
 
+    // Right-drag, Middle-drag, Alt+Left-drag, OR Orbit Mode button -> Free 3D Orbit & Tilt!
+    if (e.button === 2 || e.button === 1 || e.altKey || (state.orbitMode && e.button === 0)) {
+      state.isOrbiting = true;
+      state.didDrag = false;
+      orbitStart = { x: e.clientX, y: e.clientY, yaw: state.targetYaw, pitch: state.targetPitch };
+      canvas.classList.add('panning');
+      return;
+    }
+
     const isTouch = e.pointerType === 'touch';
     const nonBeltBuild = BUILDINGS[state.tool] && !BUILDINGS[state.tool].isBelt;
     const useOffset = isTouch && (nonBeltBuild || (state.tool === 'move' && !!state.movingFrom));
-    const { col, row, w } = getTileFromPointer(e.clientX, e.clientY, useOffset);
+    const { col, row, ray, w } = getTileFromPointer(e.clientX, e.clientY, useOffset);
     state.didDrag = false;
+
     if (state.tool === 'move') {
       if (state.movingFrom) {
-        if (!inBounds(col, row)) {
-          state.isPanning = true; state.panStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
-          canvas.classList.add('panning'); return;
-        }
-        commitMove(col, row);
-        return;
+        if (!inBounds(col, row)) { startPan(e, w); return; }
+        commitMove(col, row); return;
       }
-      const tile = pickBuildingAt(col, row, w.x, w.y);
+      const tile = pickBuilding3D(ray, col, row);
       if (tile?.building) {
         state.movingFrom = { col: tile.col, row: tile.row, building: tile.building, dragged: false };
         state.buildDir = tile.building.dir;
-        state.panStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
-        updateMoveHint();
-        SFX.belt();
-        return;
+        state.panStart = { x: e.clientX, y: e.clientY };
+        updateMoveHint(); SFX.belt(); return;
       }
-      state.isPanning = true; state.panStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
-      canvas.classList.add('panning'); return;
+      startPan(e, w); return;
     }
-    if (e.button === 1 || state.keys['Space'] || state.tool === 'select') {
-      state.isPanning = true; state.panStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
-      canvas.classList.add('panning'); return;
-    }
-    if (!inBounds(col, row)) {
-      // Allow 1-finger panning from empty snow even while in build/delete mode
-      state.isPanning = true; state.panStart = { x: e.clientX, y: e.clientY, camX: state.camX, camY: state.camY };
-      canvas.classList.add('panning'); return;
-    }
+    if (state.keys['Space'] || state.tool === 'select') { startPan(e, w); return; }
+    if (!inBounds(col, row)) { startPan(e, w); return; }
     if (state.tool === 'delete') { state.isDraggingDelete = true; demolishBuilding(col, row); return; }
     if (BUILDINGS[state.tool]?.isBelt) {
       state.isDraggingBelt = true; state.lastBeltTile = null; state.beltDragCount = 0;
       const cur = getTile(col, row)?.building;
       const def = BUILDINGS[state.tool];
-      if (cur && BUILDINGS[cur.type].isBelt && def.beltRank <= BUILDINGS[cur.type].beltRank) {
-        state.tappedExistingBelt = { col, row };
-      } else {
-        state.tappedExistingBelt = null;
-      }
-      handleBeltDragTo(col, row);
-      return;
+      state.tappedExistingBelt = (cur && BUILDINGS[cur.type].isBelt && def.beltRank <= BUILDINGS[cur.type].beltRank) ? { col, row } : null;
+      handleBeltDragTo(col, row); return;
     }
     if (nonBeltBuild) {
       if (isTouch) {
         if (state.pendingPlace && state.pendingPlace.col === col && state.pendingPlace.row === row && canPlace(state.tool, col, row).ok) {
-          tryConfirmPendingPlace();
-          return;
+          tryConfirmPendingPlace(); return;
         }
         state.isAimingBuild = true;
         state.pendingPlace = { col, row };
@@ -3950,22 +4575,44 @@
     }
   });
 
+  function startPan(e, worldHit) {
+    state.isPanning = true;
+    state.panStart = { x: e.clientX, y: e.clientY, tx: state.targetCamX, tz: state.targetCamZ };
+    panGrab = worldHit ? { x: worldHit.x, z: worldHit.z } : null;
+    canvas.classList.add('panning');
+  }
+
   canvas.addEventListener('pointermove', (e) => {
     if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Two-finger pinch zoom + twist yaw + vertical tilt!
     if (activePointers.size === 2 && pinchDist > 0) {
       const pts = Array.from(activePointers.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      const ang = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
       const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
-      state.targetZoom = Math.max(0.34, Math.min(1.85, pinchZoom * (dist / pinchDist)));
-      state.camX = pinchCam.x - (mid.x - pinchMid.x) / state.zoom;
-      state.camY = pinchCam.y - (mid.y - pinchMid.y) / state.zoom;
+      state.targetDist = pinchCamDist * (pinchDist / dist);
+      let dAng = ang - pinchAngle;
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      state.targetYaw = pinchYaw - dAng;
+      state.targetPitch = pinchPitch + (mid.y - pinchMid.y) * 0.004;
       clampCamera(); return;
     }
+
+    if (state.isOrbiting) {
+      const dx = e.clientX - orbitStart.x, dy = e.clientY - orbitStart.y;
+      if (Math.hypot(dx, dy) > 4) state.didDrag = true;
+      state.targetYaw = orbitStart.yaw - dx * 0.0072;
+      state.targetPitch = orbitStart.pitch + dy * 0.0062;
+      clampCamera(); return;
+    }
+
     const isTouch = e.pointerType === 'touch';
     const nonBeltBuild = BUILDINGS[state.tool] && !BUILDINGS[state.tool].isBelt;
     const useOffset = isTouch && (state.isAimingBuild || (state.tool === 'move' && !!state.movingFrom));
     const { col, row } = getTileFromPointer(e.clientX, e.clientY, useOffset);
     state.hoverTile = inBounds(col, row) ? { col, row } : null;
+
     if (nonBeltBuild && !state.dirLockedByUser && state.hoverTile && !state.pendingPlace) {
       state.buildDir = suggestBuildDir(state.tool, col, row);
     }
@@ -3976,16 +4623,19 @@
       return;
     }
     if (state.tool === 'move' && state.movingFrom && activePointers.size === 1) {
-      if (Math.hypot(e.clientX - state.panStart.x, e.clientY - state.panStart.y) > 12) {
-        state.movingFrom.dragged = true;
-      }
+      if (Math.hypot(e.clientX - state.panStart.x, e.clientY - state.panStart.y) > 12) state.movingFrom.dragged = true;
       return;
     }
     if (state.isPanning) {
       const dx = e.clientX - state.panStart.x, dy = e.clientY - state.panStart.y;
-      if (Math.hypot(dx, dy) > 8) state.didDrag = true;
-      state.camX = state.panStart.camX - dx / state.zoom;
-      state.camY = state.panStart.camY - dy / state.zoom;
+      if (Math.hypot(dx, dy) > 6) state.didDrag = true;
+      // Camera-relative ground pan
+      const scale = state.camDist * 0.00145;
+      const sY = Math.sin(state.camYaw), cY = Math.cos(state.camYaw);
+      const rx = cY, rz = -sY;
+      const fx = -sY, fz = -cY;
+      state.targetCamX = state.panStart.tx - dx * rx * scale + dy * fx * scale * (1 / Math.max(0.38, Math.sin(state.camPitch)));
+      state.targetCamZ = state.panStart.tz - dx * rz * scale + dy * fz * scale * (1 / Math.max(0.38, Math.sin(state.camPitch)));
       clampCamera(); return;
     }
     if (state.isDraggingDelete && state.tool === 'delete') { demolishBuilding(col, row); return; }
@@ -3997,75 +4647,65 @@
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) pinchDist = 0;
 
+    if (!wasMulti && state.isOrbiting) {
+      if (activePointers.size === 0) resetPointerState();
+      return;
+    }
     if (!wasMulti && state.isDraggingBelt && state.tappedExistingBelt && state.beltDragCount === 0 && e.target === canvas) {
       const b = getTile(state.tappedExistingBelt.col, state.tappedExistingBelt.row)?.building;
-      if (b && BUILDINGS[b.type].isBelt) {
-        b.dir = (b.dir + 1) & 3;
-        state.buildDir = b.dir;
-        SFX.belt();
-        saveGame();
-      }
+      if (b && BUILDINGS[b.type].isBelt) { b.dir = (b.dir + 1) & 3; state.buildDir = b.dir; SFX.belt(); saveGame(); }
     }
-
     if (!wasMulti && state.isAimingBuild && BUILDINGS[state.tool] && !BUILDINGS[state.tool].isBelt) {
       if (e.pointerType !== 'touch' && e.target === canvas) {
         const { col, row } = getTileFromPointer(e.clientX, e.clientY);
         if (inBounds(col, row)) {
-          if (placeBuilding(state.tool, col, row, state.buildDir)) {
-            state.dirLockedByUser = false;
-          } else {
-            const reason = canPlace(state.tool, col, row).reason;
-            if (reason) { SFX.err(); addToast(reason); }
-          }
+          if (placeBuilding(state.tool, col, row, state.buildDir)) state.dirLockedByUser = false;
+          else { const reason = canPlace(state.tool, col, row).reason; if (reason) { SFX.err(); addToast(reason); } }
         }
       }
       if (activePointers.size === 0) resetPointerState();
       return;
     }
-
     if (!wasMulti && state.tool === 'move' && state.movingFrom && state.movingFrom.dragged && e.target === canvas) {
       const { col, row } = getTileFromPointer(e.clientX, e.clientY, e.pointerType === 'touch');
-      if (!commitMove(col, row)) {
-        state.movingFrom.dragged = false;
-      }
+      if (!commitMove(col, row)) state.movingFrom.dragged = false;
       if (activePointers.size === 0) resetPointerState();
       return;
     }
 
     if (!wasMulti && state.isPanning && !state.didDrag && state.tool === 'select' && e.target === canvas) {
-      const { col, row, w } = getTileFromPointer(e.clientX, e.clientY);
-      // 1. Cryo Slugs
+      const { col, row, ray } = getTileFromPointer(e.clientX, e.clientY);
       let hit = false;
+      // 1. Cryo Slugs (3D sphere hit)
       for (const s of state.slugs) {
         if (!s.collected && isSectorUnlocked(Math.floor(s.col), Math.floor(s.row))) {
-          const sw = gridToWorld(s.col, s.row, 10);
-          if (Math.hypot(sw.x - w.x, sw.y - w.y) < 34) { collectSlug(s); hit = true; break; }
+          if (raySphere(ray, s.col, 0.22, s.row, 0.48) !== null) { collectSlug(s); hit = true; break; }
         }
       }
       // 2. Supply Crates
       if (!hit) {
         for (let i = state.crates.length - 1; i >= 0; i--) {
-          const cr = state.crates[i], cw = gridToWorld(cr.col, cr.row, cr.z + 12);
-          if (Math.hypot(cw.x - w.x, cw.y - w.y) < 36) { collectCrate(i); hit = true; break; }
+          const cr = state.crates[i];
+          if (raySphere(ray, cr.col, cr.z / 52 + 0.3, cr.row, 0.55) !== null) { collectCrate(i); hit = true; break; }
         }
       }
       // 3. Cash Piles
       if (!hit) {
         for (let i = state.cashPiles.length - 1; i >= 0; i--) {
-          const p = state.cashPiles[i], pw = gridToWorld(p.col, p.row, 18);
-          if (Math.hypot(pw.x - w.x, pw.y - w.y) < 34) {
-            state.cashPiles.splice(i, 1); addIncome(p.amount, pw.x, pw.y - 16, true);
-            spawnBurst(p.col, p.row, 20, '#62f57d', 12); hit = true; break;
+          const cp = state.cashPiles[i];
+          if (raySphere(ray, cp.col, 0.3, cp.row, 0.55) !== null) {
+            state.cashPiles.splice(i, 1); addIncome(cp.amount, cp.col, 0.65, true, cp.row);
+            spawnBurst(cp.col, cp.row, 20, '#62f57d', 12); hit = true; break;
           }
         }
       }
-      // 4. Locked Sector Unlock Banner / Click inside locked quadrant
+      // 4. Locked Sector Ice Barriers
       if (!hit && inBounds(col, row) && !isSectorUnlocked(col, row)) {
         unlockSector(getSectorAt(col, row).id); hit = true;
       }
       // 5. Buildings / Worker goto
       if (!hit) {
-        const tile = pickBuildingAt(col, row, w.x, w.y);
+        const tile = pickBuilding3D(ray, col, row);
         if (tile?.building) { state.selectedTile = { col: tile.col, row: tile.row }; updateInspector(); }
         else {
           state.selectedTile = null; updateInspector();
@@ -4077,22 +4717,23 @@
     }
     if (activePointers.size === 0) resetPointerState();
   });
+
   window.addEventListener('pointercancel', resetPointerState);
   window.addEventListener('blur', () => { state.keys = {}; state.movingFrom = null; resetPointerState(); updateMoveHint(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    state.targetZoom = Math.max(0.34, Math.min(1.85, state.targetZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+    state.targetDist *= (e.deltaY > 0 ? 1.11 : 0.90);
+    clampCamera();
   }, { passive: false });
 
   // Minimap click/drag navigation
   let mmDrag = false;
   function jumpFromMinimap(e) {
     const rect = mmCanvas.getBoundingClientRect();
-    const col = ((e.clientX - rect.left) / rect.width) * GRID_W;
-    const row = ((e.clientY - rect.top) / rect.height) * GRID_H;
-    const wp = gridToWorld(col, row, 0);
-    state.camX = wp.x; state.camY = wp.y; clampCamera();
+    state.targetCamX = ((e.clientX - rect.left) / rect.width) * GRID_W;
+    state.targetCamZ = ((e.clientY - rect.top) / rect.height) * GRID_H;
+    clampCamera();
   }
   mmCanvas.addEventListener('pointerdown', (e) => { mmDrag = true; jumpFromMinimap(e); });
   window.addEventListener('pointermove', (e) => { if (mmDrag) jumpFromMinimap(e); });
@@ -4105,25 +4746,12 @@
       if (state.selectedTile) {
         const b = getTile(state.selectedTile.col, state.selectedTile.row)?.building;
         if (b && BUILDINGS[b.type].rotatable) { b.dir = (b.dir + 1) & 3; SFX.belt(); updateInspector(); }
-      } else {
-        state.buildDir = (state.buildDir + 1) & 3;
-        state.dirLockedByUser = true;
-        SFX.belt();
-      }
-    } else if (e.code === 'KeyE') {
-      rotateCamera(e.shiftKey ? -1 : 1);
-    } else if (e.code === 'Comma') {
-      rotateCamera(-1);
-    } else if (e.code === 'Period') {
-      rotateCamera(1);
+      } else { state.buildDir = (state.buildDir + 1) & 3; state.dirLockedByUser = true; SFX.belt(); }
     } else if (e.code === 'KeyZ') {
       performUndo();
     } else if (e.code === 'KeyF') {
-      if (state.selectedTile) {
-        startMovingBuilding(state.selectedTile.col, state.selectedTile.row);
-      } else {
-        setTool(state.tool === 'move' ? 'select' : 'move');
-      }
+      if (state.selectedTile) startMovingBuilding(state.selectedTile.col, state.selectedTile.row);
+      else setTool(state.tool === 'move' ? 'select' : 'move');
     } else if (e.code === 'KeyQ' && state.hoverTile) {
       const b = getTile(state.hoverTile.col, state.hoverTile.row)?.building;
       if (b) {
@@ -4132,6 +4760,8 @@
         buildDockUI(); setTool(b.type); state.buildDir = b.dir;
       }
     } else if (e.code === 'Escape' || e.code === 'KeyV') {
+      state.orbitMode = false;
+      document.getElementById('orbitModeBtn')?.classList.remove('orbit-on');
       setTool('select'); document.getElementById('guideModal').classList.remove('open');
     } else if (e.code === 'KeyX' || e.code === 'Delete') {
       if (state.selectedTile) demolishBuilding(state.selectedTile.col, state.selectedTile.row); else setTool('delete');
@@ -4282,7 +4912,15 @@
   document.getElementById('rotCamLeftBtn').addEventListener('click', () => rotateCamera(-1));
   document.getElementById('rotCamRightBtn').addEventListener('click', () => rotateCamera(1));
   document.getElementById('rotCamRightBtn').addEventListener('contextmenu', (e) => { e.preventDefault(); rotateCamera(-1); });
+  document.getElementById('orbitModeBtn').addEventListener('click', () => {
+    state.orbitMode = !state.orbitMode;
+    document.getElementById('orbitModeBtn').classList.toggle('orbit-on', state.orbitMode);
+    canvas.classList.toggle('mode-orbit', state.orbitMode);
+    if (state.orbitMode) { addToast('Orbit Mode: Drag to rotate & tilt freely!'); }
+  });
   document.getElementById('resetCamBtn').addEventListener('click', resetCamera);
+
+
 
   // =========================================================================
   // BOOT & MAIN LOOP
@@ -4295,7 +4933,13 @@
     state.contractCollapsed = true;
     document.getElementById('contractToggle').innerHTML = '+';
   }
+  initWebGL();
   resetCamera();
+  state.camTargetX = state.targetCamX;
+  state.camTargetZ = state.targetCamZ;
+  state.camYaw = state.targetYaw;
+  state.camPitch = state.targetPitch;
+  state.camDist = state.targetDist;
   buildDockUI();
   updateHUD();
 
