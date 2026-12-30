@@ -23,7 +23,7 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
   - **Obsidian Glass Blueprint Preview Bar** appears above the dock on hover/selection showing name, description, rate/min, MW badge, and deposit terrain tag.
   - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Waiting`, `Output Full`, `Brownout`), recipe-pin chips, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
   - Glowing 3D **valid-tile deposit beacon rings & bobbing cones**, **smart auto-orientation**, **floating ghost status pills**, and **drag-to-aim + touch offset + `Place ✓`** on mobile.
-  - **Free `Move` Tool** and **100% Consistent Undo** (undoes both builds and demolishes, restoring refunded cash/shards cleanly).
+  - **Free `Move` Tool with Attached-Belt Auto-Rerouting** (lifts & previews curved 3D ghost belts as you move or rotate a building, keeps items flowing, charges/refunds only belt length changes) and **Atomic Multi-Step Undo** (undoes builds, moves+belts, and demolishes cleanly).
 - **Engagement & Auto-Save**
   - Express Rush Orders with Streak (`🔥`) and 20s **Hyper-Overdrive (`2×`)** surge, Flow Momentum multiplier (`1.0×–1.5×`), Mastery Ranks, Live Analytics Codex (with FPS), and `localStorage` auto-save (`frostforge_v2_save` compatible).
 
@@ -39,7 +39,7 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
 | `Drag Belt` | Lay auto-curving 3D conveyors & upgrade lower belts |
 | `Tap Belt` (belt tool) | Rotate an existing belt 90° |
 | `R` | Rotate machine / belt direction |
-| `F` / `Move` button | Relocate or swap any building for free |
+| `F` / `Move` button | Relocate or rotate building (auto-reroutes attached belts!) |
 | `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, move, or demolish |
 | `Q` / `Copy` button | Eyedropper copy tool under cursor or Inspector |
 | `WASD` / Arrow keys | Move the lead arctic worker (camera-relative) |

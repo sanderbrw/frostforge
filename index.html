@@ -1307,8 +1307,528 @@
     return { ok: true };
   }
 
+  // =========================================================================
+  // ATTACHED CONVEYOR BELT DISCOVERY & AUTO-REROUTE PLANNER (MOVE TOOL)
+  // =========================================================================
+  function getOutputDirs(type, dir) {
+    const def = BUILDINGS[type];
+    if (!def) return [];
+    const d = dir & 3;
+    if (def.isBelt) return [d];
+    if (type === 'splitter') return [d, (d + 1) & 3, (d + 3) & 3];
+    if (type === 'merger' || type === 'storage' || def.output || def.recipes) return [d];
+    return [];
+  }
+
+  function getInputDirs(type, dir) {
+    const def = BUILDINGS[type];
+    if (!def) return [];
+    const d = dir & 3;
+    if (def.isBelt) return [OPP[d], (d + 1) & 3, (d + 3) & 3];
+    if (type === 'splitter') return [(d + 2) & 3];
+    if (type === 'hopper' || type === 'coalgen') return [0, 1, 2, 3];
+    if (type === 'merger' || type === 'storage' || def.inputs || def.recipes) return [(d + 2) & 3, (d + 1) & 3, (d + 3) & 3];
+    return [];
+  }
+
+  function buildingFeedsSide(b, sideDir) {
+    return b ? getOutputDirs(b.type, b.dir).includes(sideDir & 3) : false;
+  }
+
+  function buildingAcceptsFromSide(b, sideDir) {
+    return b ? getInputDirs(b.type, b.dir).includes(sideDir & 3) : false;
+  }
+
+  function rotOffset(dc, dr, rot) {
+    const r = rot & 3;
+    if (r === 0) return [dc, dr];
+    if (r === 1) return [-dr, dc];
+    if (r === 2) return [-dc, -dr];
+    return [dr, -dc];
+  }
+
+  function collectAttachedBelts(movedB) {
+    const chains = [];
+    const beltSet = new Set();
+    if (!movedB || BUILDINGS[movedB.type].isBelt) return { chains, beltSet };
+    const claimed = new Set();
+
+    const countExternalFeeders = (belt, ignoreB) => {
+      let cnt = 0;
+      for (let d = 0; d < 4; d++) {
+        if (d === belt.dir) continue;
+        const nb = getNeighbor(belt.col, belt.row, d);
+        if (!nb || !nb.building || nb.building === ignoreB) continue;
+        if (buildingFeedsSide(nb.building, OPP[d])) cnt++;
+      }
+      return cnt;
+    };
+
+    // Outgoing belt chains leaving each output port of movedB
+    for (const outSide of getOutputDirs(movedB.type, movedB.dir)) {
+      const t0 = getNeighbor(movedB.col, movedB.row, outSide);
+      if (!t0 || !t0.building) continue;
+      const b0 = t0.building;
+      if (!BUILDINGS[b0.type].isBelt || claimed.has(b0)) continue;
+      if (b0.dir === OPP[outSide]) continue;
+      if (countExternalFeeders(b0, movedB) > 0) continue;
+
+      const belts = [];
+      let prev = movedB;
+      let curr = b0;
+      let toAnchor = null;
+      for (let steps = 0; steps < GRID_W * GRID_H; steps++) {
+        belts.push(curr);
+        claimed.add(curr);
+        beltSet.add(curr);
+        const stepDir = curr.dir;
+        const nt = getNeighbor(curr.col, curr.row, stepDir);
+        if (!nt || !nt.building) { toAnchor = null; break; }
+        const nxt = nt.building;
+        if (nxt === movedB) {
+          toAnchor = buildingAcceptsFromSide(movedB, OPP[stepDir]) ? { kind: 'self', relSide: OPP[stepDir] } : null;
+          break;
+        }
+        if (!BUILDINGS[nxt.type].isBelt) {
+          toAnchor = buildingAcceptsFromSide(nxt, OPP[stepDir])
+            ? { kind: 'fixed', building: nxt, col: nxt.col, row: nxt.row, prefSide: OPP[stepDir] }
+            : null;
+          break;
+        }
+        if (nxt.dir === OPP[stepDir]) { toAnchor = null; break; }
+        if (claimed.has(nxt)) {
+          toAnchor = null;
+          break;
+        }
+        if (countExternalFeeders(nxt, curr) > 0) {
+          toAnchor = { kind: 'fixedBelt', building: nxt, col: nxt.col, row: nxt.row, prefSide: OPP[stepDir] };
+          break;
+        }
+        prev = curr;
+        curr = nxt;
+      }
+      chains.push({ belts, fromAnchor: { kind: 'self', outSide }, toAnchor, kind: 'out' });
+    }
+
+    // Incoming belt chains feeding each input port of movedB
+    for (const inSide of getInputDirs(movedB.type, movedB.dir)) {
+      const tLast = getNeighbor(movedB.col, movedB.row, inSide);
+      if (!tLast || !tLast.building) continue;
+      const bLast = tLast.building;
+      if (!BUILDINGS[bLast.type].isBelt || claimed.has(bLast)) continue;
+      if (bLast.dir !== OPP[inSide]) continue;
+
+      const revBelts = [];
+      let curr = bLast;
+      let fromAnchor = null;
+      for (let steps = 0; steps < GRID_W * GRID_H; steps++) {
+        revBelts.push(curr);
+        claimed.add(curr);
+        beltSet.add(curr);
+
+        const feeders = [];
+        for (let d = 0; d < 4; d++) {
+          if (d === curr.dir) continue;
+          const nb = getNeighbor(curr.col, curr.row, d);
+          if (!nb || !nb.building || nb.building === movedB) continue;
+          if (buildingFeedsSide(nb.building, OPP[d])) {
+            feeders.push({ b: nb.building, sideOfCurr: d, dirFromFeeder: OPP[d] });
+          }
+        }
+        if (feeders.length === 0) { fromAnchor = null; break; }
+        const machFeeder = feeders.find(f => !BUILDINGS[f.b.type].isBelt);
+        if (machFeeder) {
+          fromAnchor = { kind: 'fixed', building: machFeeder.b, col: machFeeder.b.col, row: machFeeder.b.row, outDir: machFeeder.dirFromFeeder };
+          break;
+        }
+        if (feeders.length > 1) {
+          const pick = feeders.find(f => f.sideOfCurr === OPP[curr.dir]) || feeders[0];
+          fromAnchor = { kind: 'fixed', building: pick.b, col: pick.b.col, row: pick.b.row, outDir: pick.dirFromFeeder };
+          break;
+        }
+        const f0 = feeders[0];
+        if (claimed.has(f0.b)) {
+          fromAnchor = { kind: 'fixed', building: f0.b, col: f0.b.col, row: f0.b.row, outDir: f0.dirFromFeeder };
+          break;
+        }
+        curr = f0.b;
+      }
+      const belts = revBelts.reverse();
+      chains.push({ belts, fromAnchor, toAnchor: { kind: 'self', relSide: inSide }, kind: 'in' });
+    }
+
+    return { chains, beltSet };
+  }
+
+  function findBeltRoute(uCol, uRow, uOutDir, dCol, dRow, acceptSides, prefSide, blocked, portReserve, ownPortTiles) {
+    // Direct 0-belt connection when upstream nozzle faces directly into an accepted downstream side
+    if (uCol + DIRS[uOutDir].dc === dCol && uRow + DIRS[uOutDir].dr === dRow && acceptSides.includes(OPP[uOutDir]) && !(uCol === dCol && uRow === dRow)) {
+      return { ok: true, path: [], startInDir: OPP[uOutDir] };
+    }
+    const fc = uCol + DIRS[uOutDir].dc, fr = uRow + DIRS[uOutDir].dr;
+    if (!inBounds(fc, fr) || blocked[fr * GRID_W + fc]) {
+      return { ok: false, path: [], startInDir: OPP[uOutDir] };
+    }
+
+    const total = GRID_W * GRID_H * 4;
+    const dist = new Float32Array(total);
+    dist.fill(1e9);
+    const prev = new Int32Array(total);
+    prev.fill(-1);
+    const visited = new Uint8Array(total);
+
+    const enc = (c, r, d) => ((r * GRID_W + c) << 2) | d;
+    const tilePen = (c, r) => {
+      const idx = r * GRID_W + c;
+      let p = 0;
+      const t = state.grid[r][c];
+      if (t.deposit) p += 0.55;
+      if (r === GRID_H - 1) p += 0.35;
+      if (portReserve && portReserve[idx] > 0 && !(ownPortTiles && ownPortTiles.has(idx))) p += 25;
+      for (let d = 0; d < 4; d++) {
+        const nb = getNeighbor(c, r, d);
+        if (nb && nb.building && !BUILDINGS[nb.building.type].isBelt && buildingFeedsSide(nb.building, OPP[d])) {
+          if (nb.col !== uCol || nb.row !== uRow) p += 0.06;
+        }
+      }
+      return p;
+    };
+
+    // Binary min-heap keyed by distance
+    const heapNode = [];
+    const heapCost = [];
+    const hPush = (node, cost) => {
+      heapNode.push(node); heapCost.push(cost);
+      let i = heapNode.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapCost[p] <= heapCost[i]) break;
+        const tn = heapNode[p]; heapNode[p] = heapNode[i]; heapNode[i] = tn;
+        const tc = heapCost[p]; heapCost[p] = heapCost[i]; heapCost[i] = tc;
+        i = p;
+      }
+    };
+    const hPop = () => {
+      const top = heapNode[0];
+      const ln = heapNode.pop(), lc = heapCost.pop();
+      if (heapNode.length > 0) {
+        heapNode[0] = ln; heapCost[0] = lc;
+        let i = 0, len = heapNode.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, m = i;
+          if (l < len && heapCost[l] < heapCost[m]) m = l;
+          if (r < len && heapCost[r] < heapCost[m]) m = r;
+          if (m === i) break;
+          const tn = heapNode[m]; heapNode[m] = heapNode[i]; heapNode[i] = tn;
+          const tc = heapCost[m]; heapCost[m] = heapCost[i]; heapCost[i] = tc;
+          i = m;
+        }
+      }
+      return top;
+    };
+
+    const startPen = tilePen(fc, fr);
+    for (let d = 0; d < 4; d++) {
+      if (d === OPP[uOutDir]) continue;
+      const cost = (d === uOutDir ? 1.0 : 1.14) + startPen;
+      const s = enc(fc, fr, d);
+      if (cost < dist[s]) { dist[s] = cost; hPush(s, cost); }
+    }
+
+    let bestGoal = -1, bestGoalCost = 1e9;
+    while (heapNode.length > 0) {
+      const s = hPop();
+      if (visited[s]) continue;
+      visited[s] = 1;
+      const dCost = dist[s];
+      if (dCost >= bestGoalCost) break;
+
+      const d = s & 3;
+      const cell = s >> 2;
+      const r = (cell / GRID_W) | 0;
+      const c = cell - r * GRID_W;
+      const nc = c + DIRS[d].dc;
+      const nr = r + DIRS[d].dr;
+
+      if (nc === dCol && nr === dRow && acceptSides.includes(OPP[d])) {
+        const gCost = dCost + (OPP[d] === prefSide ? 0 : 0.05);
+        if (gCost < bestGoalCost) { bestGoalCost = gCost; bestGoal = s; }
+        continue;
+      }
+      if (!inBounds(nc, nr) || blocked[nr * GRID_W + nc]) continue;
+      const nPen = tilePen(nc, nr);
+      for (let nd = 0; nd < 4; nd++) {
+        if (nd === OPP[d]) continue;
+        const ns = enc(nc, nr, nd);
+        if (visited[ns]) continue;
+        const nCost = dCost + (nd === d ? 1.0 : 1.12) + nPen;
+        if (nCost < dist[ns]) {
+          dist[ns] = nCost;
+          prev[ns] = s;
+          hPush(ns, nCost);
+        }
+      }
+    }
+
+    if (bestGoal === -1) return { ok: false, path: [], startInDir: OPP[uOutDir] };
+    const path = [];
+    let cur = bestGoal;
+    while (cur !== -1) {
+      const d = cur & 3, cell = cur >> 2, r = (cell / GRID_W) | 0, c = cell - r * GRID_W;
+      path.push({ col: c, row: r, dir: d });
+      cur = prev[cur];
+    }
+    path.reverse();
+    return { ok: true, path, startInDir: OPP[uOutDir] };
+  }
+
+  function planMoveWithBelts(mv, destCol, destRow, destDir) {
+    const b = mv.building;
+    const srcCol = mv.col, srcRow = mv.row, srcDir = b.dir;
+    const def = BUILDINGS[b.type];
+    const effDir = def.rotatable ? (destDir & 3) : srcDir;
+    const rot = (effDir - srcDir + 4) & 3;
+    const chains = mv.chains || [];
+    const beltSet = mv.beltSet || new Set();
+
+    if (!inBounds(destCol, destRow)) return { ok: false, reason: 'Out of bounds' };
+    if (destCol === srcCol && destRow === srcRow && effDir === srcDir) {
+      return {
+        ok: true, same: true, rotateInPlace: false, swap: false, swapOther: null, effDir,
+        chainPlans: [], ghostBelts: [], addedBelts: 0, removedBelts: 0,
+        refundCash: 0, extraCost: 0, netCash: 0, blockedChains: 0, shortCash: 0
+      };
+    }
+
+    const rotateInPlace = (destCol === srcCol && destRow === srcRow && effDir !== srcDir);
+    let swapOther = null;
+    if (!rotateInPlace) {
+      const occ = canOccupyTile(b.type, destCol, destRow);
+      if (!occ.ok) return occ;
+      const destTile = getTile(destCol, destRow);
+      let occupant = destTile.building;
+      // Moving onto one of our own attached belts is a clean move, NOT a swap!
+      if (occupant && beltSet.has(occupant)) occupant = null;
+      if (occupant) {
+        const swapOk = canOccupyTile(occupant.type, srcCol, srcRow);
+        if (!swapOk.ok) return { ok: false, reason: 'Cannot swap here' };
+        swapOther = occupant;
+      }
+    }
+
+    // Build obstacle grid (clearing lifted building & its lifted attached belts)
+    const blocked = new Uint8Array(GRID_W * GRID_H);
+    for (let r = 0; r < GRID_H; r++) {
+      for (let c = 0; c < GRID_W; c++) {
+        const idx = r * GRID_W + c;
+        if (!canOccupyTile('belt1', c, r).ok) { blocked[idx] = 1; continue; }
+        if (c === destCol && r === destRow) { blocked[idx] = 1; continue; }
+        if (swapOther && c === srcCol && r === srcRow) { blocked[idx] = 1; continue; }
+        const eb = state.grid[r][c].building;
+        if (eb && eb !== b && eb !== swapOther && !beltSet.has(eb)) blocked[idx] = 1;
+      }
+    }
+
+    const resolveFrom = (a) => {
+      if (!a) return null;
+      if (a.kind === 'self') {
+        return { col: destCol, row: destRow, outDir: (a.outSide + rot) & 3 };
+      }
+      const col = (swapOther && a.building === swapOther) ? srcCol : a.col;
+      const row = (swapOther && a.building === swapOther) ? srcRow : a.row;
+      return { col, row, outDir: a.outDir };
+    };
+    const resolveTo = (a) => {
+      if (!a) return null;
+      if (a.kind === 'self') {
+        const side = (a.relSide + rot) & 3;
+        return { col: destCol, row: destRow, acceptSides: getInputDirs(b.type, effDir), prefSide: side };
+      }
+      const col = (swapOther && a.building === swapOther) ? srcCol : a.col;
+      const row = (swapOther && a.building === swapOther) ? srcRow : a.row;
+      if (a.kind === 'fixedBelt') {
+        return { col, row, acceptSides: getInputDirs(a.building.type, a.building.dir), prefSide: a.prefSide };
+      }
+      return { col, row, acceptSides: getInputDirs(a.building.type, a.building.dir), prefSide: a.prefSide };
+    };
+
+    // Reserve immediate nozzle tiles so earlier chains don't cut off later chains' ports
+    const portReserve = new Uint8Array(GRID_W * GRID_H);
+    const chainMeta = chains.map(ch => {
+      const f = resolveFrom(ch.fromAnchor);
+      const t = resolveTo(ch.toAnchor);
+      const own = new Set();
+      if (f) {
+        const nc = f.col + DIRS[f.outDir].dc, nr = f.row + DIRS[f.outDir].dr;
+        if (inBounds(nc, nr)) { const idx = nr * GRID_W + nc; portReserve[idx]++; own.add(idx); }
+      }
+      if (t && t.acceptSides.length === 1) {
+        const nc = t.col + DIRS[t.acceptSides[0]].dc, nr = t.row + DIRS[t.acceptSides[0]].dr;
+        if (inBounds(nc, nr)) { const idx = nr * GRID_W + nc; portReserve[idx]++; own.add(idx); }
+      }
+      return { ch, f, t, own };
+    });
+
+    const chainPlans = [];
+    let blockedChains = 0;
+
+    // Route anchored chains first (shortest straight-line distance first for cleanest layouts)
+    const order = chainMeta.map((m, idx) => {
+      let distKey = 9999;
+      if (m.f && m.t) distKey = Math.abs(m.f.col - m.t.col) + Math.abs(m.f.row - m.t.row);
+      return { idx, distKey, anchored: !!(m.f && m.t) };
+    }).sort((a, b2) => (b2.anchored - a.anchored) || (a.distKey - b2.distKey));
+
+    const results = new Array(chains.length);
+    for (const item of order) {
+      const { ch, f, t, own } = chainMeta[item.idx];
+      let routed = true;
+      let path = [];
+      let startInDir = 0;
+
+      if (f && t) {
+        const res = findBeltRoute(f.col, f.row, f.outDir, t.col, t.row, t.acceptSides, t.prefSide, blocked, portReserve, own);
+        routed = res.ok;
+        path = res.path;
+        startInDir = res.startInDir;
+        if (!res.ok) blockedChains++;
+      } else if (f && !t) {
+        // Outgoing dangling chain: translate & rotate rigidly from movedB outward until blocked
+        startInDir = OPP[f.outDir];
+        for (let i = 0; i < ch.belts.length; i++) {
+          const ob = ch.belts[i];
+          const [oc, or] = rotOffset(ob.col - srcCol, ob.row - srcRow, rot);
+          const nc = destCol + oc, nr = destRow + or, nd = (ob.dir + rot) & 3;
+          if (!inBounds(nc, nr) || blocked[nr * GRID_W + nc]) break;
+          path.push({ col: nc, row: nr, dir: nd });
+        }
+      } else if (!f && t) {
+        // Incoming dangling chain: walk backward from movedB so head stays connected
+        const rev = [];
+        for (let i = ch.belts.length - 1; i >= 0; i--) {
+          const ob = ch.belts[i];
+          const [oc, or] = rotOffset(ob.col - srcCol, ob.row - srcRow, rot);
+          const nc = destCol + oc, nr = destRow + or, nd = (ob.dir + rot) & 3;
+          if (!inBounds(nc, nr) || blocked[nr * GRID_W + nc]) break;
+          rev.push({ col: nc, row: nr, dir: nd });
+        }
+        path = rev.reverse();
+        if (path.length > 0) startInDir = OPP[path[0].dir];
+      }
+
+      // Mark routed path tiles as blocked for subsequent chains
+      for (const seg of path) blocked[seg.row * GRID_W + seg.col] = 1;
+
+      // Assign belt types preserving higher-rank existing belts first
+      const sortedTypes = ch.belts.map(ob => ob.type).sort((a, z) => (BUILDINGS[z].beltRank || 1) - (BUILDINGS[a].beltRank || 1));
+      const fallbackType = ch.belts.length > 0 ? ch.belts[ch.belts.length - 1].type : 'belt1';
+      const extType = (BUILDINGS[fallbackType] && BUILDINGS[fallbackType].tier <= currentTier().level) ? fallbackType : 'belt1';
+      const reuseCount = Math.min(path.length, sortedTypes.length);
+
+      const segs = [];
+      let chainRefund = 0, chainExtra = 0;
+      for (let i = 0; i < path.length; i++) {
+        const isExtra = i >= sortedTypes.length;
+        const type = isExtra ? extType : sortedTypes[i];
+        if (isExtra) chainExtra += BUILDINGS[type].cost;
+        segs.push({
+          col: path[i].col,
+          row: path[i].row,
+          dir: path[i].dir,
+          type,
+          isExtra,
+          inDir: i === 0 ? startInDir : OPP[path[i - 1].dir]
+        });
+      }
+      for (let i = reuseCount; i < sortedTypes.length; i++) {
+        chainRefund += BUILDINGS[sortedTypes[i]].cost;
+      }
+
+      results[item.idx] = {
+        chain: ch,
+        routed,
+        segs,
+        fromResolved: f,
+        toResolved: t,
+        refund: chainRefund,
+        extra: chainExtra,
+        removedCount: Math.max(0, sortedTypes.length - reuseCount),
+        addedCount: Math.max(0, path.length - sortedTypes.length),
+      };
+    }
+
+    let refundCash = 0, extraCost = 0, removedBelts = 0, addedBelts = 0;
+    for (const cp of results) {
+      if (!cp) continue;
+      refundCash += cp.refund;
+      extraCost += cp.extra;
+      removedBelts += cp.removedCount;
+      addedBelts += cp.addedCount;
+      chainPlans.push(cp);
+    }
+
+    // Budget clamp: never block moving a building; trim unpaid extra tail segments if cash is short
+    const availCash = state.cash + refundCash;
+    let shortCash = 0;
+    if (extraCost > availCash) {
+      shortCash = extraCost - availCash;
+      let toTrim = shortCash;
+      for (let i = chainPlans.length - 1; i >= 0 && toTrim > 0; i--) {
+        const cp = chainPlans[i];
+        while (cp.segs.length > 0 && toTrim > 0) {
+          const last = cp.segs[cp.segs.length - 1];
+          if (!last.isExtra) break;
+          const cost = BUILDINGS[last.type].cost;
+          cp.segs.pop();
+          cp.addedCount--;
+          cp.extra -= cost;
+          extraCost -= cost;
+          addedBelts--;
+          toTrim -= cost;
+          if (cp.fromResolved && cp.toResolved) { cp.routed = false; }
+        }
+      }
+    }
+
+    const ghostBelts = [];
+    for (const cp of chainPlans) {
+      for (const seg of cp.segs) ghostBelts.push(seg);
+    }
+
+    return {
+      ok: true,
+      same: false,
+      rotateInPlace,
+      swap: !!swapOther,
+      swapOther,
+      effDir,
+      chainPlans,
+      ghostBelts,
+      addedBelts,
+      removedBelts,
+      refundCash,
+      extraCost,
+      netCash: refundCash - extraCost,
+      blockedChains,
+      shortCash,
+    };
+  }
+
+  function getCachedMovePlan(destCol, destRow) {
+    const mv = state.movingFrom;
+    if (!mv) return null;
+    const key = `${destCol},${destRow},${state.buildDir & 3},${Math.floor(state.cash)}`;
+    if (mv._planCache && mv._planCache.key === key) return mv._planCache.plan;
+    const plan = planMoveWithBelts(mv, destCol, destRow, state.buildDir);
+    mv._planCache = { key, plan };
+    return plan;
+  }
+
   function canMoveTo(building, destCol, destRow) {
     if (!building) return { ok: false, reason: 'No building' };
+    if (state.movingFrom && state.movingFrom.building === building) {
+      return getCachedMovePlan(destCol, destRow);
+    }
     if (destCol === building.col && destRow === building.row) return { ok: true, same: true };
     const occ = canOccupyTile(building.type, destCol, destRow);
     if (!occ.ok) return occ;
@@ -1396,9 +1916,49 @@
     } else if (entry.kind === 'move') {
       const srcTile = getTile(entry.srcCol, entry.srcRow);
       const dstTile = getTile(entry.dstCol, entry.dstRow);
+      const delta = entry.cashDelta || 0;
+      if (delta > 0 && state.cash < delta) {
+        state.undoStack.push(entry);
+        SFX.err(); addToast(`Need $${delta} to undo move`);
+        updateRotateBar();
+        return false;
+      }
       if (srcTile && dstTile && dstTile.building) {
+        const oldBelts = entry.oldBelts || [];
+        const newBelts = entry.newBelts || [];
+        const newBeltSet = new Set(newBelts);
+        const newBeltCoords = new Set(newBelts.map(nb => `${nb.col},${nb.row}`));
         const moved = dstTile.building;
         const other = entry.swapped ? srcTile.building : null;
+
+        // Verify original belt tiles aren't occupied by unrelated buildings
+        for (const ob of oldBelts) {
+          const ot = getTile(ob.col, ob.row);
+          const cur = ot?.building;
+          const isOldNewBelt = cur && (newBeltSet.has(cur) || (newBeltCoords.has(`${ob.col},${ob.row}`) && BUILDINGS[cur.type].isBelt));
+          if (cur && cur !== moved && cur !== other && !isOldNewBelt) {
+            SFX.err(); addToast('Original belt tile is occupied');
+            updateRotateBar();
+            return false;
+          }
+        }
+
+        // Preserve live items currently riding on rerouted belts
+        const liveItems = [];
+        for (const nb of newBelts) {
+          const nt = nb ? getTile(nb.col, nb.row) : null;
+          const cur = nt?.building;
+          if (cur && (cur === nb || BUILDINGS[cur.type].isBelt) && cur.beltItems?.length) {
+            for (const it of cur.beltItems) liveItems.push(it.type);
+          }
+        }
+        // Clear rerouted belts
+        for (const nb of newBelts) {
+          const nt = nb ? getTile(nb.col, nb.row) : null;
+          const cur = nt?.building;
+          if (cur && (cur === nb || BUILDINGS[cur.type].isBelt)) nt.building = null;
+        }
+
         moved.col = entry.srcCol;
         moved.row = entry.srcRow;
         moved.dir = entry.prevDir;
@@ -1407,7 +1967,7 @@
           for (const it of moved.beltItems) it.fromDir = (moved.dir + 2) & 3;
         }
         srcTile.building = moved;
-        if (other) {
+        if (other && other !== moved) {
           other.col = entry.dstCol;
           other.row = entry.dstRow;
           other.justPlaced = 1.0;
@@ -1415,10 +1975,37 @@
             for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
           }
           dstTile.building = other;
-        } else {
+        } else if (dstTile.building === moved) {
           dstTile.building = null;
         }
+
+        // Restore original attached belts
+        const restoredBelts = [];
+        for (const ob of oldBelts) {
+          const ot = getTile(ob.col, ob.row);
+          if (!ot) continue;
+          const rb = createBuilding(ob.type, ob.col, ob.row, ob.dir);
+          rb.justPlaced = 0.8;
+          ot.building = rb;
+          restoredBelts.push(rb);
+        }
+        // Redistribute live items onto restored belts
+        let idx = 0;
+        for (let i = 0; i < restoredBelts.length && idx < liveItems.length; i++) {
+          const rb = restoredBelts[i];
+          const inD = getIncomingDir(rb.col, rb.row, rb);
+          for (const slotT of [0.74, 0.26]) {
+            if (idx >= liveItems.length) break;
+            rb.beltItems.push({ type: liveItems[idx++], t: slotT, fromDir: inD });
+          }
+        }
+        state.cash -= delta;
         spawnBurst(entry.srcCol + 0.5, entry.srcRow + 0.5, 14, '#7af4ff', 10);
+        if (delta !== 0) {
+          const wp = gridToWorld(entry.srcCol + 0.5, entry.srcRow + 0.5, 24);
+          const sign = delta > 0 ? '-' : '+';
+          state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `Undo ${sign}$${Math.abs(delta)}`, color: '#ffe099', life: 1.2 });
+        }
         SFX.belt();
         saveGame();
       }
@@ -1518,14 +2105,20 @@
     updateRotateBar();
   }
 
-  function startMovingBuilding(col, row) {
+  function beginMoveFrom(col, row) {
     const tile = getTile(col, row);
     if (!tile || !tile.building) return false;
+    const { chains, beltSet } = collectAttachedBelts(tile.building);
+    state.movingFrom = { col, row, building: tile.building, dragged: false, chains, beltSet, _planCache: null };
+    state.buildDir = tile.building.dir;
+    return true;
+  }
+
+  function startMovingBuilding(col, row) {
+    if (!beginMoveFrom(col, row)) return false;
     state.selectedTile = null;
     updateInspector();
     state.tool = 'move';
-    state.movingFrom = { col, row, building: tile.building, dragged: false };
-    state.buildDir = tile.building.dir;
     canvas.className = 'mode-build';
     document.getElementById('rotateBar').classList.add('show');
     document.querySelectorAll('#buildDock .dock-item').forEach(btn => btn.classList.toggle('active', btn.dataset.id === 'move'));
@@ -1536,29 +2129,53 @@
 
   function commitMove(destCol, destRow) {
     if (!state.movingFrom) return false;
-    const { col: srcCol, row: srcRow, building: b } = state.movingFrom;
-    const check = canMoveTo(b, destCol, destRow);
-    if (!check.ok) {
+    const mv = state.movingFrom;
+    const { col: srcCol, row: srcRow, building: b } = mv;
+    const plan = getCachedMovePlan(destCol, destRow);
+    if (!plan || !plan.ok) {
       SFX.err();
-      addToast(check.reason);
+      addToast(plan?.reason || 'Cannot move here');
       return false;
     }
     const def = BUILDINGS[b.type];
-    if (check.same) {
-      if (def.rotatable) b.dir = state.buildDir;
+    if (plan.same) {
       state.movingFrom = null;
       SFX.belt();
       updateMoveHint();
       return true;
     }
+
     const srcTile = getTile(srcCol, srcRow);
     const destTile = getTile(destCol, destRow);
-    const other = check.swap ? destTile.building : null;
+    const other = plan.swapOther;
     const prevDir = b.dir;
 
+    // Snapshot & preserve old attached belts and carried items before mutating grid
+    const oldBelts = [];
+    const chainItems = plan.chainPlans.map(cp => {
+      const items = [];
+      for (let i = cp.chain.belts.length - 1; i >= 0; i--) {
+        const ob = cp.chain.belts[i];
+        if (ob.beltItems?.length) {
+          const sorted = [...ob.beltItems].sort((a, z) => z.t - a.t);
+          for (const it of sorted) items.push(it.type);
+        }
+      }
+      return items;
+    });
+
+    for (const ob of (mv.beltSet || [])) {
+      const ot = getTile(ob.col, ob.row);
+      if (ot && ot.building === ob) {
+        oldBelts.push({ col: ob.col, row: ob.row, type: ob.type, dir: ob.dir });
+        ot.building = null;
+      }
+    }
+
+    // Move main building (and swap occupant if applicable)
     b.col = destCol;
     b.row = destRow;
-    if (def.rotatable) b.dir = state.buildDir;
+    if (def.rotatable) b.dir = plan.effDir;
     b.justPlaced = 1.0;
     if (def.isBelt) {
       for (const it of b.beltItems) it.fromDir = (b.dir + 2) & 3;
@@ -1572,12 +2189,81 @@
         for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
       }
       srcTile.building = other;
-    } else {
+    } else if (srcTile.building === b) {
       srcTile.building = null;
     }
     destTile.building = b;
+
+    // Build rerouted belt segments
+    const placedRefs = [];
+    const chainPlaced = plan.chainPlans.map(cp => {
+      const refs = [];
+      for (const seg of cp.segs) {
+        const nt = getTile(seg.col, seg.row);
+        if (!nt) continue;
+        const nb = createBuilding(seg.type, seg.col, seg.row, seg.dir);
+        nb.justPlaced = 0.85;
+        nt.building = nb;
+        refs.push(nb);
+        placedRefs.push(nb);
+      }
+      return refs;
+    });
+
+    // Redistribute preserved items along each rerouted chain (downstream -> upstream)
+    for (let ci = 0; ci < plan.chainPlans.length; ci++) {
+      const cp = plan.chainPlans[ci];
+      const refs = chainPlaced[ci];
+      const items = chainItems[ci];
+      let idx = 0;
+      for (let ri = refs.length - 1; ri >= 0 && idx < items.length; ri--) {
+        const nb = refs[ri];
+        const inD = getIncomingDir(nb.col, nb.row, nb);
+        for (const slotT of [0.76, 0.28]) {
+          if (idx >= items.length) break;
+          nb.beltItems.push({ type: items[idx++], t: slotT, fromDir: inD });
+        }
+      }
+      // Overflow from shortened or 0-belt direct connections
+      while (idx < items.length) {
+        const itType = items[idx++];
+        let stored = false;
+        if (cp.toResolved) {
+          const dt = getTile(cp.toResolved.col, cp.toResolved.row);
+          if (dt?.building && canAcceptItem(dt.building, itType, cp.toResolved.prefSide)) {
+            stored = pushItemInto(dt.building, itType, cp.toResolved.prefSide);
+          }
+        }
+        if (!stored && cp.fromResolved) {
+          const ut = getTile(cp.fromResolved.col, cp.fromResolved.row);
+          const ub = ut?.building;
+          if (ub && Array.isArray(ub.outPile) && ub.outPile.length < 6) {
+            ub.outPile.push(itType);
+          }
+        }
+      }
+    }
+
+    // Apply net cash delta (refunds for shortened belts minus cost for added segments)
+    state.cash += plan.netCash;
+    if (plan.netCash !== 0) {
+      const wp = gridToWorld(destCol + 0.5, destRow + 0.5, 24);
+      const sign = plan.netCash > 0 ? '+' : '-';
+      state.popups.push({
+        x: wp.x, y: wp.y, z: wp.z,
+        text: `${sign}$${Math.abs(plan.netCash)}`,
+        color: plan.netCash > 0 ? '#78ff8c' : '#ffd95e',
+        life: 1.25
+      });
+    }
+    if (plan.blockedChains > 0) addToast('Moved building — a belt path was blocked');
+    else if (plan.shortCash > 0) addToast(`Need $${plan.shortCash} more to finish extending belt`);
+
     state.movingFrom = null;
-    recordUndo({ kind: 'move', srcCol, srcRow, dstCol: destCol, dstRow: destRow, prevDir, swapped: !!other });
+    recordUndo({
+      kind: 'move', srcCol, srcRow, dstCol: destCol, dstRow: destRow,
+      prevDir, swapped: !!other, oldBelts, newBelts: placedRefs, cashDelta: plan.netCash
+    });
     SFX.build();
     spawnBurst(destCol + 0.5, destRow + 0.5, 14, '#7af4ff', 10);
     if (other) spawnBurst(srcCol + 0.5, srcRow + 0.5, 14, '#ffd95e', 8);
@@ -3827,13 +4513,13 @@
     return { x, y: 0.15, z, yaw: Math.atan2(tx, tz) };
   }
 
-  function drawBelt3D(c, r, b, ghost = false) {
-    const isLifted = !ghost && state.movingFrom && state.movingFrom.col === c && state.movingFrom.row === r;
+  function drawBelt3D(c, r, b, ghost = false, overrideInDir = -1) {
+    const isLifted = !ghost && state.movingFrom && ((state.movingFrom.col === c && state.movingFrom.row === r) || !!state.movingFrom.beltSet?.has(b));
     const prevAlpha = curAlpha;
     if (ghost) curAlpha = 0.62;
-    else if (isLifted) curAlpha = 0.32;
+    else if (isLifted) curAlpha = 0.28;
 
-    let inDir = getIncomingDir(c, r, b);
+    let inDir = overrideInDir >= 0 ? overrideInDir : getIncomingDir(c, r, b);
     if (inDir === b.dir) inDir = (b.dir + 2) & 3;
     const bm = getBeltMesh(inDir, b.dir);
     const rank = BUILDINGS[b.type].beltRank || 1;
@@ -4304,13 +4990,22 @@
 
       if (state.tool === 'move' && state.movingFrom) {
         const b = state.movingFrom.building;
+        const plan = getCachedMovePlan(col, row);
         // 3D dashed-style tether beam
         const sx = state.movingFrom.col + 0.5, sz = state.movingFrom.row + 0.5;
         const dx = col + 0.5 - sx, dz = row + 0.5 - sz, len = Math.hypot(dx, dz);
         if (len > 0.1) {
-          drawM(MESH.box, sx + dx * 0.5, 0.35, sz + dz * 0.5, 0.06, 0.06, len, '#63f0ff', { ry: Math.atan2(dx, dz), unlit: true, alpha: 0.85 });
+          drawM(MESH.box, sx + dx * 0.5, 0.35, sz + dz * 0.5, 0.06, 0.06, len, '#63f0ff', { ry: Math.atan2(dx, dz), unlit: true, alpha: 0.72 });
         }
-        const g = createBuilding(b.type, col, row, state.buildDir);
+        // Preview rerouted attached conveyor belt chains!
+        if (plan && plan.ok && plan.ghostBelts?.length > 0) {
+          for (const gb of plan.ghostBelts) {
+            drawM(MESH.box, gb.col + 0.5, 0.028, gb.row + 0.5, 0.90, 0.03, 0.90, gb.isExtra ? '#ffcf5c' : '#58e3ff', { alpha: 0.24, unlit: true });
+            const gBelt = { type: gb.type, dir: gb.dir, col: gb.col, row: gb.row, beltOffset: (state.time * BUILDINGS[gb.type].speed) % 1 };
+            drawBelt3D(gb.col, gb.row, gBelt, true, gb.inDir);
+          }
+        }
+        const g = createBuilding(b.type, col, row, plan?.ok ? plan.effDir : state.buildDir);
         g.level = b.level; g.shards = b.shards || 0;
         if (BUILDINGS[b.type].isBelt) drawBelt3D(col, row, g, true);
         else drawMachine3D(g, true);
@@ -4487,9 +5182,31 @@
     if (previewTile && state.tool === 'move' && state.movingFrom) {
       const { col, row } = previewTile;
       const p = projectToScreen(col + 0.5, 1.38, row + 0.5);
-      const chk = canMoveTo(state.movingFrom.building, col, row);
-      if (chk.ok) drawPill(p.x, p.y, chk.swap ? '⇄ Swap' : (chk.same ? 'Keep / Rotate' : '✓ Move'), 'rgba(12,68,94,0.94)', '#7af4ff');
-      else drawPill(p.x, p.y, `✗ ${chk.reason}`, 'rgba(110,22,22,0.94)', '#ff8080');
+      const chk = getCachedMovePlan(col, row);
+      if (chk && chk.ok) {
+        const hasBelts = (state.movingFrom.chains?.length || 0) > 0;
+        const deltaStr = chk.netCash > 0 ? ` (+$${chk.netCash})` : (chk.netCash < 0 ? ` (-$${Math.abs(chk.netCash)})` : '');
+        let label = '✓ Move';
+        let bg = 'rgba(12,68,94,0.94)', br = '#7af4ff';
+        if (chk.same) {
+          label = 'Keep / Rotate';
+        } else if (chk.blockedChains > 0) {
+          label = `⚠ Move (belt blocked)${deltaStr}`;
+          bg = 'rgba(116,66,14,0.95)'; br = '#ffcb5c';
+        } else if (chk.rotateInPlace) {
+          label = hasBelts ? `↻ Rotate & Reconnect${deltaStr}` : '↻ Rotate';
+        } else if (chk.swap) {
+          label = `⇄ Swap${hasBelts ? deltaStr : ''}`;
+        } else if (hasBelts) {
+          if (chk.addedBelts > 0 && chk.removedBelts === 0) label = `✓ Move · +${chk.addedBelts} Belt${chk.addedBelts > 1 ? 's' : ''}${deltaStr}`;
+          else if (chk.removedBelts > 0 && chk.addedBelts === 0) label = `✓ Move · -${chk.removedBelts} Belt${chk.removedBelts > 1 ? 's' : ''}${deltaStr}`;
+          else if (chk.netCash !== 0) label = `✓ Move · Belts${deltaStr}`;
+          else label = '✓ Move · Belts synced';
+        }
+        drawPill(p.x, p.y, label, bg, br);
+      } else {
+        drawPill(p.x, p.y, `✗ ${chk?.reason || 'Blocked'}`, 'rgba(110,22,22,0.94)', '#ff8080');
+      }
     } else if (previewTile && BUILDINGS[state.tool]) {
       const { col, row } = previewTile;
       const def = BUILDINGS[state.tool];
@@ -5066,9 +5783,7 @@
         commitMove(col, row); return;
       }
       const tile = pickBuilding3D(ray, col, row);
-      if (tile?.building) {
-        state.movingFrom = { col: tile.col, row: tile.row, building: tile.building, dragged: false };
-        state.buildDir = tile.building.dir;
+      if (tile?.building && beginMoveFrom(tile.col, tile.row)) {
         state.panStart = { x: e.clientX, y: e.clientY };
         updateMoveHint(); SFX.belt(); return;
       }
