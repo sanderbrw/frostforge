@@ -381,6 +381,7 @@
   .insp-btn:disabled { opacity: 0.44; cursor: not-allowed; }
   .insp-btn.upgrade { background: linear-gradient(180deg, #3bd154, #1d9630); border-color: #9bf7aa; box-shadow: 0 2px 0 #136120; }
   .insp-btn.move { flex: 0 0 auto; background: linear-gradient(180deg, #1ea3db, #116a99); border-color: #8ee6ff; padding: 7px 8px; }
+  .insp-btn.connect { flex: 0 0 auto; background: linear-gradient(180deg, #0ea5e9, #0369a1); border-color: #7dd3fc; padding: 7px 8px; }
   .insp-btn.take { background: rgba(255, 178, 56, 0.25); border-color: rgba(255, 204, 102, 0.65); color: #ffe29e; padding: 5px 8px; }
   .insp-btn.feed { background: rgba(56, 209, 102, 0.25); border-color: rgba(120, 245, 155, 0.65); color: #b8ffc9; padding: 5px 8px; }
   .insp-btn.oc-btn { background: linear-gradient(180deg, #27b9e6, #11739c); border-color: #9ceeff; flex: 0 0 auto; padding: 4px 9px; font-size: 10.5px; }
@@ -660,6 +661,7 @@
   </div>
   <div class="insp-btns">
     <button class="insp-btn upgrade" id="inspUpgradeBtn">Upgrade $140</button>
+    <button class="insp-btn connect" id="inspConnectBtn" title="Connect with Auto-Blueprint Belt (C)">Connect</button>
     <button class="insp-btn move" id="inspMoveBtn" title="Move / Swap Building (F)">Move</button>
     <button class="insp-btn copy" id="inspCopyBtn" title="Copy / Eyedropper (Q)">Copy</button>
     <button class="insp-btn rotate" id="inspRotateBtn" title="Rotate (R)">&#8635;</button>
@@ -1023,6 +1025,9 @@
     hoverTile: null,
     selectedTile: null,
     movingFrom: null,
+    beltBlueprint: null,
+    hoverBuildingTile: null,
+    isDraggingBeltUpgrade: false,
     pendingPlace: null,
     isAimingBuild: false,
     dirLockedByUser: false,
@@ -1463,7 +1468,7 @@
     return { chains, beltSet };
   }
 
-  function findBeltRoute(uCol, uRow, uOutDir, dCol, dRow, acceptSides, prefSide, blocked, portReserve, ownPortTiles) {
+  function findBeltRoute(uCol, uRow, uOutDir, dCol, dRow, acceptSides, prefSide, blocked, portReserve, ownPortTiles, avoidSet = null) {
     // Direct 0-belt connection when upstream nozzle faces directly into an accepted downstream side
     if (uCol + DIRS[uOutDir].dc === dCol && uRow + DIRS[uOutDir].dr === dRow && acceptSides.includes(OPP[uOutDir]) && !(uCol === dCol && uRow === dRow)) {
       return { ok: true, path: [], startInDir: OPP[uOutDir] };
@@ -1487,6 +1492,7 @@
       const t = state.grid[r][c];
       if (t.deposit) p += 0.55;
       if (r === GRID_H - 1) p += 0.35;
+      if (avoidSet && avoidSet.has(idx)) p += 0.85;
       if (portReserve && portReserve[idx] > 0 && !(ownPortTiles && ownPortTiles.has(idx))) p += 25;
       for (let d = 0; d < 4; d++) {
         const nb = getNeighbor(c, r, d);
@@ -1585,7 +1591,689 @@
     return { ok: true, path, startInDir: OPP[uOutDir] };
   }
 
+  function findTileRoute(sc, sr, ec, er, blocked, avoidSet = null, prefStartInDir = -1, prefEndOutDir = -1) {
+    if (!inBounds(sc, sr) || !inBounds(ec, er)) return { ok: false, path: [], startInDir: 0 };
+    if (blocked[sr * GRID_W + sc] || blocked[er * GRID_W + ec]) return { ok: false, path: [], startInDir: 0 };
+    if (sc === ec && sr === er) {
+      let d = prefEndOutDir >= 0 ? (prefEndOutDir & 3) : (prefStartInDir >= 0 ? OPP[prefStartInDir & 3] : suggestBuildDir('belt1', sc, sr));
+      if (prefStartInDir >= 0 && d === (prefStartInDir & 3)) d = OPP[d];
+      return { ok: true, path: [{ col: sc, row: sr, dir: d }], startInDir: prefStartInDir >= 0 ? (prefStartInDir & 3) : OPP[d] };
+    }
+
+    const total = GRID_W * GRID_H * 4;
+    const dist = new Float32Array(total);
+    dist.fill(1e9);
+    const prev = new Int32Array(total);
+    prev.fill(-1);
+    const visited = new Uint8Array(total);
+    const enc = (c, r, d) => ((r * GRID_W + c) << 2) | d;
+    const tilePen = (c, r) => {
+      const idx = r * GRID_W + c;
+      let p = 0;
+      const t = state.grid[r][c];
+      if (t.deposit) p += 0.55;
+      if (r === GRID_H - 1) p += 0.35;
+      if (avoidSet && avoidSet.has(idx)) p += 0.85;
+      return p;
+    };
+
+    const heapNode = [];
+    const heapCost = [];
+    const hPush = (node, cost) => {
+      heapNode.push(node); heapCost.push(cost);
+      let i = heapNode.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapCost[p] <= heapCost[i]) break;
+        const tn = heapNode[p]; heapNode[p] = heapNode[i]; heapNode[i] = tn;
+        const tc = heapCost[p]; heapCost[p] = heapCost[i]; heapCost[i] = tc;
+        i = p;
+      }
+    };
+    const hPop = () => {
+      const top = heapNode[0];
+      const ln = heapNode.pop(), lc = heapCost.pop();
+      if (heapNode.length > 0) {
+        heapNode[0] = ln; heapCost[0] = lc;
+        let i = 0, len = heapNode.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, m = i;
+          if (l < len && heapCost[l] < heapCost[m]) m = l;
+          if (r < len && heapCost[r] < heapCost[m]) m = r;
+          if (m === i) break;
+          const tn = heapNode[m]; heapNode[m] = heapNode[i]; heapNode[i] = tn;
+          const tc = heapCost[m]; heapCost[m] = heapCost[i]; heapCost[i] = tc;
+          i = m;
+        }
+      }
+      return top;
+    };
+
+    const sPen = tilePen(sc, sr);
+    for (let d = 0; d < 4; d++) {
+      if (prefStartInDir >= 0 && d === (prefStartInDir & 3)) continue;
+      const straightBonus = (prefStartInDir >= 0 && d !== OPP[prefStartInDir & 3]) ? 0.14 : 0;
+      const c0 = 1.0 + straightBonus + sPen;
+      const s = enc(sc, sr, d);
+      if (c0 < dist[s]) { dist[s] = c0; hPush(s, c0); }
+    }
+
+    let bestGoal = -1, bestGoalCost = 1e9;
+    while (heapNode.length > 0) {
+      const s = hPop();
+      if (visited[s]) continue;
+      visited[s] = 1;
+      const dCost = dist[s];
+      if (dCost >= bestGoalCost) break;
+      const d = s & 3, cell = s >> 2, r = (cell / GRID_W) | 0, c = cell - r * GRID_W;
+      if (c === ec && r === er) {
+        const gCost = dCost + (prefEndOutDir >= 0 && d !== (prefEndOutDir & 3) ? 0.14 : 0);
+        if (gCost < bestGoalCost) { bestGoalCost = gCost; bestGoal = s; }
+        continue;
+      }
+      const nc = c + DIRS[d].dc, nr = r + DIRS[d].dr;
+      if (!inBounds(nc, nr) || blocked[nr * GRID_W + nc]) continue;
+      const nPen = tilePen(nc, nr);
+      for (let nd = 0; nd < 4; nd++) {
+        if (nd === OPP[d]) continue;
+        if (nc === ec && nr === er && prefEndOutDir >= 0 && nd !== (prefEndOutDir & 3)) continue;
+        const ns = enc(nc, nr, nd);
+        if (visited[ns]) continue;
+        const nCost = dCost + (nd === d ? 1.0 : 1.12) + nPen;
+        if (nCost < dist[ns]) {
+          dist[ns] = nCost;
+          prev[ns] = s;
+          hPush(ns, nCost);
+        }
+      }
+    }
+
+    if (bestGoal === -1) return { ok: false, path: [], startInDir: 0 };
+    const path = [];
+    let cur = bestGoal;
+    while (cur !== -1) {
+      const d = cur & 3, cell = cur >> 2, r = (cell / GRID_W) | 0, c = cell - r * GRID_W;
+      path.push({ col: c, row: r, dir: d });
+      cur = prev[cur];
+    }
+    path.reverse();
+    const startInDir = prefStartInDir >= 0 ? (prefStartInDir & 3) : OPP[path[0].dir];
+    return { ok: true, path, startInDir };
+  }
+
+  function getBuildingOutputItems(b) {
+    if (!b) return null;
+    const def = BUILDINGS[b.type];
+    if (!def) return null;
+    if (b.type === 'logger') return ['log'];
+    if (b.type === 'kiln') return ['coal'];
+    if (b.type === 'drill') {
+      const tile = getTile(b.col, b.row);
+      return [tile?.deposit === 'copper' ? 'copper' : tile?.deposit === 'quartz' ? 'quartz' : 'ore'];
+    }
+    if (def.output) return [def.output];
+    if (def.recipes) {
+      if (b.lockedRecipeIdx >= 0 && def.recipes[b.lockedRecipeIdx]) return [def.recipes[b.lockedRecipeIdx].output];
+      return def.recipes.map(r => r.output);
+    }
+    if (def.isBelt || b.type === 'storage' || b.type === 'splitter' || b.type === 'merger') return null; // wildcard
+    return [];
+  }
+
+  function canBuildingSupply(srcB, dstB) {
+    if (!srcB || !dstB || srcB === dstB) return 0;
+    const outDirs = getOutputDirs(srcB.type, srcB.dir);
+    const inDirs = getInputDirs(dstB.type, dstB.dir);
+    if (outDirs.length === 0 || inDirs.length === 0) return 0;
+    const srcDef = BUILDINGS[srcB.type], dstDef = BUILDINGS[dstB.type];
+    const srcItems = getBuildingOutputItems(srcB);
+    if (srcItems && srcItems.length === 0) return 0;
+    const dstWildcard = dstDef.isBelt || dstB.type === 'hopper' || dstB.type === 'storage' || dstB.type === 'splitter' || dstB.type === 'merger';
+    if (dstWildcard) return srcItems ? 2 : 1;
+    if (dstB.type === 'coalgen') {
+      if (srcItems === null) return 1;
+      return srcItems.includes('coal') ? 2 : 0;
+    }
+    if (dstDef.inputs || dstDef.recipes) {
+      if (srcItems === null) return 1;
+      return srcItems.some(it => machineAllowedInput(dstDef, it, dstB)) ? 2 : 0;
+    }
+    return 0;
+  }
+
+  function routeCostMetric(res) {
+    if (!res || !res.ok) return 1e9;
+    let turns = 0;
+    for (let i = 1; i < res.path.length; i++) if (res.path[i].dir !== res.path[i - 1].dir) turns++;
+    return res.path.length + turns * 0.15;
+  }
+
+  function buildAvoidSetFromPath(path) {
+    const s = new Set();
+    if (!path || path.length < 2) return s;
+    for (let i = 0; i < path.length - 1; i++) {
+      if (i > 0) s.add(path[i].row * GRID_W + path[i].col);
+    }
+    if (s.size === 0) s.add(path[0].row * GRID_W + path[0].col);
+    return s;
+  }
+
+  function planBeltBlueprint(bp, targetCol, targetRow, targetB = null) {
+    const beltType = BUILDINGS[state.tool]?.isBelt ? state.tool : 'belt1';
+    const beltCost = BUILDINGS[beltType].cost;
+    const aCol = bp.col, aRow = bp.row, aB = bp.building;
+    const sameTile = (targetCol === aCol && targetRow === aRow);
+
+    if (!inBounds(targetCol, targetRow)) return { ok: false, reason: 'Out of bounds' };
+    if (sameTile) {
+      return { ok: true, same: true, segs: [], totalCost: 0, srcB: aB, dstB: null, reversed: false, rotateSrc: null, direct: false };
+    }
+
+    const blocked = new Uint8Array(GRID_W * GRID_H);
+    for (let r = 0; r < GRID_H; r++) {
+      for (let c = 0; c < GRID_W; c++) {
+        const idx = r * GRID_W + c;
+        if (!canOccupyTile('belt1', c, r).ok || state.grid[r][c].building) blocked[idx] = 1;
+      }
+    }
+
+    const pickBetweenBuildings = (srcB, dstB, avoidSet = null) => {
+      const outDirs = getOutputDirs(srcB.type, srcB.dir);
+      const inDirs = getInputDirs(dstB.type, dstB.dir);
+      let best = null, bestScore = 1e9;
+      for (const od of outDirs) {
+        const res = findBeltRoute(srcB.col, srcB.row, od, dstB.col, dstB.row, inDirs, inDirs[0], blocked, null, null, avoidSet);
+        if (res.ok) {
+          const sc = routeCostMetric(res);
+          if (sc < bestScore) { bestScore = sc; best = { res, od }; }
+        }
+      }
+      return best;
+    };
+
+    let srcB = null, dstB = null, reversed = false, rotateSrc = null;
+    let bestRes = null;
+
+    if (aB && targetB && aB !== targetB) {
+      // Building <-> Building (including belt junction endpoints)
+      const ab = canBuildingSupply(aB, targetB);
+      const ba = canBuildingSupply(targetB, aB);
+      if (ab === 0 && ba === 0) return { ok: false, reason: 'Cannot connect' };
+      reversed = ba > ab;
+      srcB = reversed ? targetB : aB;
+      dstB = reversed ? aB : targetB;
+
+      let picked = pickBetweenBuildings(srcB, dstB, null);
+      if (!picked && ab > 0 && ba > 0) {
+        // Fallback to reverse direction if primary output port is blocked
+        const alt = pickBetweenBuildings(dstB, srcB, null);
+        if (alt) { reversed = !reversed; const tmp = srcB; srcB = dstB; dstB = tmp; picked = alt; }
+      }
+      if (!picked && BUILDINGS[srcB.type].rotatable && !BUILDINGS[srcB.type].isBelt && srcB.type !== 'splitter') {
+        const curOutTile = getNeighbor(srcB.col, srcB.row, srcB.dir);
+        const curOutFree = !curOutTile?.building || !BUILDINGS[curOutTile.building.type].isBelt;
+        if (curOutFree) {
+          const inDirs = getInputDirs(dstB.type, dstB.dir);
+          let bestAlt = null, bestSc = 1e9;
+          for (let d = 0; d < 4; d++) {
+            if (d === srcB.dir) continue;
+            const res = findBeltRoute(srcB.col, srcB.row, d, dstB.col, dstB.row, inDirs, inDirs[0], blocked, null, null, null);
+            if (res.ok) {
+              const sc = routeCostMetric(res);
+              if (sc < bestSc) { bestSc = sc; bestAlt = { res, od: d }; }
+            }
+          }
+          if (bestAlt) {
+            picked = bestAlt;
+            rotateSrc = { building: srcB, newDir: bestAlt.od, prevDir: srcB.dir };
+          }
+        }
+      }
+      if (!picked) return { ok: false, reason: 'No belt path' };
+      bestRes = picked.res;
+      if (bp.routeVariant === 1 && bestRes.path.length >= 2) {
+        const avoid = buildAvoidSetFromPath(bestRes.path);
+        const altPicked = rotateSrc
+          ? (() => {
+              const inDirs = getInputDirs(dstB.type, dstB.dir);
+              const r2 = findBeltRoute(srcB.col, srcB.row, rotateSrc.newDir, dstB.col, dstB.row, inDirs, inDirs[0], blocked, null, null, avoid);
+              return r2.ok ? { res: r2, od: rotateSrc.newDir } : null;
+            })()
+          : pickBetweenBuildings(srcB, dstB, avoid);
+        if (altPicked) bestRes = altPicked.res;
+      }
+    } else if (aB || targetB) {
+      // Building <-> Empty Tile
+      const bNode = aB || targetB;
+      const bIsAnchor = !!aB;
+      const ec = bIsAnchor ? targetCol : aCol;
+      const er = bIsAnchor ? targetRow : aRow;
+      if (blocked[er * GRID_W + ec]) return { ok: false, reason: 'Tile blocked' };
+
+      const outDirs = getOutputDirs(bNode.type, bNode.dir);
+      const inDirs = getInputDirs(bNode.type, bNode.dir);
+      let fromBuilding = false;
+      if (outDirs.length > 0 && inDirs.length === 0) fromBuilding = true;
+      else if (inDirs.length > 0 && outDirs.length === 0) fromBuilding = false;
+      else fromBuilding = bIsAnchor;
+
+      if (fromBuilding) {
+        srcB = bNode; reversed = !bIsAnchor;
+        const pickFromB = (avoidSet = null) => {
+          let best = null, bestSc = 1e9;
+          for (const od of outDirs) {
+            const fc = bNode.col + DIRS[od].dc, fr = bNode.row + DIRS[od].dr;
+            if (!inBounds(fc, fr) || blocked[fr * GRID_W + fc]) continue;
+            // Snap final belt into an adjacent receiver if present
+            let prefEnd = -1;
+            for (let d = 0; d < 4; d++) {
+              const nb = getNeighbor(ec, er, d);
+              if (nb?.building && nb.building !== bNode && buildingAcceptsFromSide(nb.building, OPP[d])) { prefEnd = d; break; }
+            }
+            const res = findTileRoute(fc, fr, ec, er, blocked, avoidSet, OPP[od], prefEnd);
+            if (res.ok) {
+              const sc = routeCostMetric(res);
+              if (sc < bestSc) { bestSc = sc; best = res; }
+            }
+          }
+          return best;
+        };
+        bestRes = pickFromB(null);
+        if (!bestRes) return { ok: false, reason: 'No belt path' };
+        if (bp.routeVariant === 1 && bestRes.path.length >= 2) {
+          const alt = pickFromB(buildAvoidSetFromPath(bestRes.path));
+          if (alt) bestRes = alt;
+        }
+      } else {
+        dstB = bNode; reversed = bIsAnchor;
+        const pickToB = (avoidSet = null) => {
+          let best = null, bestSc = 1e9;
+          for (const id of inDirs) {
+            const gc = bNode.col + DIRS[id].dc, gr = bNode.row + DIRS[id].dr;
+            if (!inBounds(gc, gr) || blocked[gr * GRID_W + gc]) continue;
+            const res = findTileRoute(ec, er, gc, gr, blocked, avoidSet, -1, OPP[id]);
+            if (res.ok) {
+              const sc = routeCostMetric(res);
+              if (sc < bestSc) { bestSc = sc; best = res; }
+            }
+          }
+          return best;
+        };
+        bestRes = pickToB(null);
+        if (!bestRes) return { ok: false, reason: 'No belt path' };
+        if (bp.routeVariant === 1 && bestRes.path.length >= 2) {
+          const alt = pickToB(buildAvoidSetFromPath(bestRes.path));
+          if (alt) bestRes = alt;
+        }
+      }
+    } else {
+      // Empty Tile <-> Empty Tile (auto-orient from adjacent feeder/receiver hints)
+      if (blocked[aRow * GRID_W + aCol] || blocked[targetRow * GRID_W + targetCol]) return { ok: false, reason: 'Tile blocked' };
+      const hasFeeder = (c, r) => {
+        for (let d = 0; d < 4; d++) {
+          const nb = getNeighbor(c, r, d);
+          if (nb?.building && buildingFeedsSide(nb.building, OPP[d])) return d;
+        }
+        return -1;
+      };
+      const hasReceiver = (c, r) => {
+        for (let d = 0; d < 4; d++) {
+          const nb = getNeighbor(c, r, d);
+          if (nb?.building && buildingAcceptsFromSide(nb.building, OPP[d])) return d;
+        }
+        return -1;
+      };
+      const aFeed = hasFeeder(aCol, aRow), aRecv = hasReceiver(aCol, aRow);
+      const bFeed = hasFeeder(targetCol, targetRow), bRecv = hasReceiver(targetCol, targetRow);
+      reversed = (bFeed >= 0 && aRecv >= 0 && !(aFeed >= 0 && bRecv >= 0));
+      const sc = reversed ? targetCol : aCol, sr = reversed ? targetRow : aRow;
+      const ec = reversed ? aCol : targetCol, er = reversed ? aRow : targetRow;
+      const pIn = reversed ? bFeed : aFeed;
+      const pOut = reversed ? aRecv : bRecv;
+      bestRes = findTileRoute(sc, sr, ec, er, blocked, null, pIn, pOut);
+      if (!bestRes.ok) return { ok: false, reason: 'No belt path' };
+      if (bp.routeVariant === 1 && bestRes.path.length >= 2) {
+        const alt = findTileRoute(sc, sr, ec, er, blocked, buildAvoidSetFromPath(bestRes.path), pIn, pOut);
+        if (alt.ok) bestRes = alt;
+      }
+    }
+
+    const segs = bestRes.path.map((pt, i) => ({
+      col: pt.col, row: pt.row, dir: pt.dir,
+      inDir: i === 0 ? bestRes.startInDir : OPP[bestRes.path[i - 1].dir],
+      type: beltType, cost: beltCost
+    }));
+    return {
+      ok: true, same: false, segs, totalCost: segs.length * beltCost,
+      srcB, dstB, reversed, rotateSrc, direct: segs.length === 0
+    };
+  }
+
+  function getCachedBeltBlueprint(targetCol, targetRow, targetB = null) {
+    const bp = state.beltBlueprint;
+    if (!bp) return null;
+    const beltType = BUILDINGS[state.tool]?.isBelt ? state.tool : 'belt1';
+    const key = `${targetCol},${targetRow},${targetB ? `${targetB.col}:${targetB.row}:${targetB.dir}` : 'none'},${beltType},${bp.routeVariant}`;
+    if (bp._cache && bp._cache.key === key) return bp._cache.plan;
+    const plan = planBeltBlueprint(bp, targetCol, targetRow, targetB);
+    bp._cache = { key, plan };
+    return plan;
+  }
+
+  function commitBeltBlueprint(targetCol, targetRow, targetB = null) {
+    const bp = state.beltBlueprint;
+    if (!bp) return false;
+    const beltType = BUILDINGS[state.tool]?.isBelt ? state.tool : 'belt1';
+    const plan = getCachedBeltBlueprint(targetCol, targetRow, targetB);
+    if (!plan || !plan.ok) {
+      SFX.err();
+      addToast(plan?.reason || 'No belt route');
+      return false;
+    }
+    if (plan.same) {
+      if (bp.anchorKind === 'tile' && canPlace(beltType, targetCol, targetRow).ok) {
+        const autoDir = suggestBuildDir(beltType, targetCol, targetRow);
+        placeBuilding(beltType, targetCol, targetRow, autoDir);
+      }
+      state.beltBlueprint = null;
+      updateRotateBar();
+      return true;
+    }
+    if (state.cash < plan.totalCost) {
+      SFX.err();
+      addToast(`Need $${plan.totalCost} (${plan.segs.length} belts)`);
+      return false;
+    }
+    state.cash -= plan.totalCost;
+    if (plan.rotateSrc) {
+      plan.rotateSrc.building.dir = plan.rotateSrc.newDir;
+    }
+    const placedRefs = [];
+    for (const seg of plan.segs) {
+      const tile = getTile(seg.col, seg.row);
+      if (!tile) continue;
+      const nb = createBuilding(seg.type, seg.col, seg.row, seg.dir);
+      nb.justPlaced = 0.85;
+      tile.building = nb;
+      placedRefs.push(nb);
+      spawnBurst(seg.col + 0.5, seg.row + 0.5, 10, '#7af4ff', 3);
+    }
+    recordUndo({
+      kind: 'beltBatch', belts: placedRefs, cost: plan.totalCost,
+      rotatedSrc: plan.rotateSrc ? { building: plan.rotateSrc.building, prevDir: plan.rotateSrc.prevDir } : null,
+      focusCol: targetCol, focusRow: targetRow
+    });
+    const wp = gridToWorld(targetCol + 0.5, targetRow + 0.5, 24);
+    state.popups.push({
+      x: wp.x, y: wp.y, z: wp.z,
+      text: plan.totalCost > 0 ? `-$${plan.totalCost}` : 'Connected!',
+      color: plan.totalCost > 0 ? '#ffd95e' : '#7af4ff',
+      life: 1.25
+    });
+    state.beltBlueprint = null;
+    SFX.build();
+    updateRotateBar();
+    saveGame();
+    return true;
+  }
+
+  function startBeltBlueprintFrom(col, row) {
+    const tile = getTile(col, row);
+    const b = tile?.building;
+    if (!b || b.type === 'geothermal') return false;
+    const beltTool = BUILDINGS[state.tool]?.isBelt ? state.tool : 'belt1';
+    state.dockTab = 'logistics';
+    document.querySelectorAll('.dock-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'logistics'));
+    buildDockUI();
+    setTool(beltTool);
+    state.beltBlueprint = {
+      anchorKind: BUILDINGS[b.type].isBelt ? 'belt' : 'building',
+      col, row, building: b, routeVariant: 0, dragged: false, _cache: null
+    };
+    updateRotateBar();
+    SFX.belt();
+    return true;
+  }
+
+  function collectBeltChainForBelt(beltB) {
+    const beltSet = new Set();
+    if (!beltB || !BUILDINGS[beltB.type].isBelt) return { belts: [], pivotIdx: 0, fromAnchor: null, toAnchor: null, beltSet };
+
+    const countExternalFeeders = (belt, ignoreB) => {
+      let cnt = 0;
+      for (let d = 0; d < 4; d++) {
+        if (d === belt.dir) continue;
+        const nb = getNeighbor(belt.col, belt.row, d);
+        if (!nb || !nb.building || nb.building === ignoreB) continue;
+        if (buildingFeedsSide(nb.building, OPP[d])) cnt++;
+      }
+      return cnt;
+    };
+
+    // Walk upstream from beltB
+    const up = [];
+    const seen = new Set([beltB]);
+    let curr = beltB;
+    let fromAnchor = null;
+    for (let steps = 0; steps < GRID_W * GRID_H; steps++) {
+      const feeders = [];
+      for (let d = 0; d < 4; d++) {
+        if (d === curr.dir) continue;
+        const nb = getNeighbor(curr.col, curr.row, d);
+        if (!nb || !nb.building) continue;
+        if (buildingFeedsSide(nb.building, OPP[d])) feeders.push({ b: nb.building, sideOfCurr: d, dirFromFeeder: OPP[d] });
+      }
+      if (feeders.length === 0) { fromAnchor = null; break; }
+      const machFeeder = feeders.find(f => !BUILDINGS[f.b.type].isBelt);
+      if (machFeeder) {
+        fromAnchor = { kind: 'fixed', building: machFeeder.b, col: machFeeder.b.col, row: machFeeder.b.row, outDir: machFeeder.dirFromFeeder };
+        break;
+      }
+      if (feeders.length > 1) {
+        const pick = feeders.find(f => f.sideOfCurr === OPP[curr.dir]) || feeders[0];
+        fromAnchor = { kind: 'fixed', building: pick.b, col: pick.b.col, row: pick.b.row, outDir: pick.dirFromFeeder };
+        break;
+      }
+      const f0 = feeders[0];
+      if (seen.has(f0.b)) { fromAnchor = null; break; }
+      seen.add(f0.b);
+      up.push(f0.b);
+      curr = f0.b;
+    }
+    up.reverse();
+
+    // Walk downstream from beltB
+    const down = [];
+    curr = beltB;
+    let toAnchor = null;
+    for (let steps = 0; steps < GRID_W * GRID_H; steps++) {
+      const stepDir = curr.dir;
+      const nt = getNeighbor(curr.col, curr.row, stepDir);
+      if (!nt || !nt.building) { toAnchor = null; break; }
+      const nxt = nt.building;
+      if (!BUILDINGS[nxt.type].isBelt) {
+        toAnchor = buildingAcceptsFromSide(nxt, OPP[stepDir])
+          ? { kind: 'fixed', building: nxt, col: nxt.col, row: nxt.row, prefSide: OPP[stepDir] }
+          : null;
+        break;
+      }
+      if (nxt.dir === OPP[stepDir] || seen.has(nxt)) { toAnchor = null; break; }
+      if (countExternalFeeders(nxt, curr) > 0) {
+        toAnchor = { kind: 'fixedBelt', building: nxt, col: nxt.col, row: nxt.row, prefSide: OPP[stepDir] };
+        break;
+      }
+      seen.add(nxt);
+      down.push(nxt);
+      curr = nxt;
+    }
+
+    const belts = [...up, beltB, ...down];
+    for (const ob of belts) beltSet.add(ob);
+    return { belts, pivotIdx: up.length, fromAnchor, toAnchor, beltSet };
+  }
+
+  function planBeltReshape(mv, destCol, destRow, destDir) {
+    const ch = mv.beltChain;
+    const beltSet = mv.beltSet || new Set();
+    if (!ch || ch.belts.length === 0) return { ok: false, reason: 'No belt chain' };
+    if (!inBounds(destCol, destRow)) return { ok: false, reason: 'Out of bounds' };
+    if (destCol === mv.col && destRow === mv.row) {
+      return {
+        ok: true, same: true, isBeltReshape: true, rotateInPlace: false, swap: false, swapOther: null,
+        replacedDestBelt: null, effDir: mv.building.dir, chainPlans: [], ghostBelts: [],
+        addedBelts: 0, removedBelts: 0, refundCash: 0, extraCost: 0, netCash: 0, blockedChains: 0, shortCash: 0
+      };
+    }
+    const occ = canOccupyTile('belt1', destCol, destRow);
+    if (!occ.ok) return occ;
+    const destB = getTile(destCol, destRow)?.building;
+    if (destB && !beltSet.has(destB)) return { ok: false, reason: 'Occupied' };
+
+    const blocked = new Uint8Array(GRID_W * GRID_H);
+    for (let r = 0; r < GRID_H; r++) {
+      for (let c = 0; c < GRID_W; c++) {
+        const idx = r * GRID_W + c;
+        if (!canOccupyTile('belt1', c, r).ok) { blocked[idx] = 1; continue; }
+        const eb = state.grid[r][c].building;
+        if (eb && !beltSet.has(eb)) blocked[idx] = 1;
+      }
+    }
+
+    const f = ch.fromAnchor;
+    const t = ch.toAnchor;
+    let bestPath = null, bestStartInDir = 0, bestScore = 1e9;
+    let routed = true;
+
+    if (f && t) {
+      const fc = f.col + DIRS[f.outDir].dc, fr = f.row + DIRS[f.outDir].dr;
+      if (inBounds(fc, fr) && !blocked[fr * GRID_W + fc]) {
+        const acceptSides = getInputDirs(t.building.type, t.building.dir);
+        for (let wpOutDir = 0; wpOutDir < 4; wpOutDir++) {
+          const r1 = findTileRoute(fc, fr, destCol, destRow, blocked, null, OPP[f.outDir], wpOutDir);
+          if (!r1.ok) continue;
+          // Ensure r1 arrives at waypoint without looping back through wpOutDir
+          const wpLast = r1.path[r1.path.length - 1];
+          const b2 = new Uint8Array(blocked);
+          for (const pt of r1.path) b2[pt.row * GRID_W + pt.col] = 1;
+          b2[destRow * GRID_W + destCol] = 1;
+          const r2 = findBeltRoute(destCol, destRow, wpOutDir, t.col, t.row, acceptSides, t.prefSide, b2, null, null, null);
+          if (!r2.ok) continue;
+          const combined = [...r1.path.slice(0, -1), { col: destCol, row: destRow, dir: wpOutDir }, ...r2.path];
+          let turns = 0;
+          for (let i = 1; i < combined.length; i++) if (combined[i].dir !== combined[i - 1].dir) turns++;
+          const score = combined.length + turns * 0.15 + (wpLast.dir !== wpOutDir ? 0.08 : 0);
+          if (score < bestScore) { bestScore = score; bestPath = combined; bestStartInDir = OPP[f.outDir]; }
+        }
+      }
+      if (!bestPath) routed = false;
+    } else if (f && !t) {
+      const fc = f.col + DIRS[f.outDir].dc, fr = f.row + DIRS[f.outDir].dr;
+      if (inBounds(fc, fr) && !blocked[fr * GRID_W + fc]) {
+        let prefEnd = -1;
+        for (let d = 0; d < 4; d++) {
+          const nb = getNeighbor(destCol, destRow, d);
+          if (nb?.building && !beltSet.has(nb.building) && buildingAcceptsFromSide(nb.building, OPP[d])) { prefEnd = d; break; }
+        }
+        const r1 = findTileRoute(fc, fr, destCol, destRow, blocked, null, OPP[f.outDir], prefEnd);
+        if (r1.ok) { bestPath = r1.path; bestStartInDir = r1.startInDir; }
+      }
+      if (!bestPath) routed = false;
+    } else if (!f && t) {
+      const acceptSides = getInputDirs(t.building.type, t.building.dir);
+      for (let wpOutDir = 0; wpOutDir < 4; wpOutDir++) {
+        const b2 = new Uint8Array(blocked);
+        b2[destRow * GRID_W + destCol] = 1;
+        const r2 = findBeltRoute(destCol, destRow, wpOutDir, t.col, t.row, acceptSides, t.prefSide, b2, null, null, null);
+        if (!r2.ok) continue;
+        const combined = [{ col: destCol, row: destRow, dir: wpOutDir }, ...r2.path];
+        let turns = 0;
+        for (let i = 1; i < combined.length; i++) if (combined[i].dir !== combined[i - 1].dir) turns++;
+        const score = combined.length + turns * 0.15;
+        if (score < bestScore) { bestScore = score; bestPath = combined; bestStartInDir = OPP[wpOutDir]; }
+      }
+      if (!bestPath) routed = false;
+    } else {
+      // Free-floating belt chain: move single belt or rigidly translate whole chain
+      if (ch.belts.length === 1) {
+        const d = state.dirLockedByUser ? (destDir & 3) : suggestBuildDir(ch.belts[0].type, destCol, destRow);
+        bestPath = [{ col: destCol, row: destRow, dir: d }];
+        bestStartInDir = OPP[d];
+      } else {
+        const dc = destCol - mv.col, dr = destRow - mv.row;
+        const translated = [];
+        let allClear = true;
+        for (const ob of ch.belts) {
+          const nc = ob.col + dc, nr = ob.row + dr;
+          if (!inBounds(nc, nr) || blocked[nr * GRID_W + nc]) { allClear = false; break; }
+          translated.push({ col: nc, row: nr, dir: ob.dir });
+        }
+        if (allClear) { bestPath = translated; bestStartInDir = OPP[translated[0].dir]; }
+        else return { ok: false, reason: 'Blocked' };
+      }
+    }
+
+    if (!bestPath) return { ok: false, reason: 'No belt path' };
+
+    const sortedTypes = ch.belts.map(ob => ob.type).sort((a, z) => (BUILDINGS[z].beltRank || 1) - (BUILDINGS[a].beltRank || 1));
+    const fallbackType = ch.belts[0].type || 'belt1';
+    const extType = (BUILDINGS[fallbackType] && BUILDINGS[fallbackType].tier <= currentTier().level) ? fallbackType : 'belt1';
+    const reuseCount = Math.min(bestPath.length, sortedTypes.length);
+    const segs = [];
+    let refundCash = 0, extraCost = 0;
+    for (let i = 0; i < bestPath.length; i++) {
+      const isExtra = i >= sortedTypes.length;
+      const type = isExtra ? extType : sortedTypes[i];
+      if (isExtra) extraCost += BUILDINGS[type].cost;
+      segs.push({
+        col: bestPath[i].col, row: bestPath[i].row, dir: bestPath[i].dir, type, isExtra,
+        inDir: i === 0 ? bestStartInDir : OPP[bestPath[i - 1].dir]
+      });
+    }
+    for (let i = reuseCount; i < sortedTypes.length; i++) refundCash += BUILDINGS[sortedTypes[i]].cost;
+
+    const availCash = state.cash + refundCash;
+    let shortCash = 0;
+    if (extraCost > availCash) {
+      return { ok: false, reason: `Need $${extraCost - availCash}` };
+    }
+
+    const addedBelts = Math.max(0, bestPath.length - sortedTypes.length);
+    const removedBelts = Math.max(0, sortedTypes.length - reuseCount);
+    const cp = {
+      chain: { belts: ch.belts },
+      routed,
+      segs,
+      fromResolved: f ? { col: f.col, row: f.row, outDir: f.outDir } : null,
+      toResolved: t ? { col: t.col, row: t.row, prefSide: t.prefSide } : null,
+      refund: refundCash,
+      extra: extraCost,
+      removedCount: removedBelts,
+      addedCount: addedBelts,
+    };
+
+    return {
+      ok: true,
+      same: false,
+      isBeltReshape: true,
+      rotateInPlace: false,
+      swap: false,
+      swapOther: null,
+      replacedDestBelt: null,
+      effDir: bestPath[Math.min(bestPath.length - 1, ch.pivotIdx)]?.dir ?? destDir,
+      chainPlans: [cp],
+      ghostBelts: segs,
+      addedBelts,
+      removedBelts,
+      refundCash,
+      extraCost,
+      netCash: refundCash - extraCost,
+      blockedChains: routed ? 0 : 1,
+      shortCash,
+    };
+  }
+
   function planMoveWithBelts(mv, destCol, destRow, destDir) {
+    if (mv.isBeltMove) return planBeltReshape(mv, destCol, destRow, destDir);
     const b = mv.building;
     const srcCol = mv.col, srcRow = mv.row, srcDir = b.dir;
     const def = BUILDINGS[b.type];
@@ -1927,6 +2615,25 @@
       spawnBurst(entry.col + 0.5, entry.row + 0.5, 14, '#7af4ff', 10);
       SFX.build();
       saveGame();
+    } else if (entry.kind === 'beltBatch') {
+      let refunded = 0;
+      for (const nb of (entry.belts || [])) {
+        const tile = nb ? getTile(nb.col, nb.row) : null;
+        if (tile && tile.building === nb) {
+          refunded += BUILDINGS[nb.type].cost;
+          tile.building = null;
+        }
+      }
+      if (entry.rotatedSrc?.building) {
+        entry.rotatedSrc.building.dir = entry.rotatedSrc.prevDir;
+      }
+      state.cash += refunded;
+      if (refunded > 0 || entry.rotatedSrc) {
+        const wp = gridToWorld((entry.focusCol ?? 10) + 0.5, (entry.focusRow ?? 10) + 0.5, 24);
+        state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: refunded > 0 ? `Undo +$${refunded}` : 'Undo', color: '#ffe099', life: 1.2 });
+      }
+      SFX.del();
+      saveGame();
     } else if (entry.kind === 'move') {
       const srcTile = getTile(entry.srcCol, entry.srcRow);
       const dstTile = getTile(entry.dstCol, entry.dstRow);
@@ -1937,13 +2644,13 @@
         updateRotateBar();
         return false;
       }
-      if (srcTile && dstTile && dstTile.building) {
+      if (srcTile && dstTile && (entry.isBeltReshape || dstTile.building)) {
         const oldBelts = entry.oldBelts || [];
         const newBelts = entry.newBelts || [];
         const newBeltSet = new Set(newBelts);
         const newBeltCoords = new Set(newBelts.map(nb => `${nb.col},${nb.row}`));
-        const moved = dstTile.building;
-        const other = entry.swapped ? srcTile.building : null;
+        const moved = entry.isBeltReshape ? null : dstTile.building;
+        const other = (!entry.isBeltReshape && entry.swapped) ? srcTile.building : null;
 
         // Verify original belt tiles aren't occupied by unrelated buildings
         for (const ob of oldBelts) {
@@ -1973,24 +2680,26 @@
           if (cur && (cur === nb || BUILDINGS[cur.type].isBelt)) nt.building = null;
         }
 
-        moved.col = entry.srcCol;
-        moved.row = entry.srcRow;
-        moved.dir = entry.prevDir;
-        moved.justPlaced = 1.0;
-        if (BUILDINGS[moved.type].isBelt) {
-          for (const it of moved.beltItems) it.fromDir = (moved.dir + 2) & 3;
-        }
-        srcTile.building = moved;
-        if (other && other !== moved) {
-          other.col = entry.dstCol;
-          other.row = entry.dstRow;
-          other.justPlaced = 1.0;
-          if (BUILDINGS[other.type].isBelt) {
-            for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
+        if (moved) {
+          moved.col = entry.srcCol;
+          moved.row = entry.srcRow;
+          moved.dir = entry.prevDir;
+          moved.justPlaced = 1.0;
+          if (BUILDINGS[moved.type].isBelt) {
+            for (const it of moved.beltItems) it.fromDir = (moved.dir + 2) & 3;
           }
-          dstTile.building = other;
-        } else if (dstTile.building === moved) {
-          dstTile.building = null;
+          srcTile.building = moved;
+          if (other && other !== moved) {
+            other.col = entry.dstCol;
+            other.row = entry.dstRow;
+            other.justPlaced = 1.0;
+            if (BUILDINGS[other.type].isBelt) {
+              for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
+            }
+            dstTile.building = other;
+          } else if (dstTile.building === moved) {
+            dstTile.building = null;
+          }
         }
 
         // Restore original attached belts
@@ -2033,15 +2742,23 @@
     const def = BUILDINGS[type];
     if (!def || !def.rotatable || !inBounds(col, row)) return state.buildDir;
     if (def.isBelt) {
-      // Flow straight out of an adjacent machine or belt feeding this tile
+      const feederDirs = [];
+      const receiverDirs = [];
       for (let d = 0; d < 4; d++) {
         const nb = getNeighbor(col, row, d);
         if (!nb || !nb.building) continue;
-        const nbb = nb.building, ndef = BUILDINGS[nbb.type];
-        const feedsUs = (nbb.dir === OPP[d] && (ndef.isBelt || ndef.output || ndef.recipes || nbb.type === 'merger' || nbb.type === 'storage'))
-          || (nbb.type === 'splitter' && OPP[d] !== ((nbb.dir + 2) & 3));
-        if (feedsUs) return OPP[d];
+        if (buildingFeedsSide(nb.building, OPP[d])) feederDirs.push(d);
+        if (buildingAcceptsFromSide(nb.building, OPP[d])) receiverDirs.push(d);
       }
+      // Prefer straight across from a feeder into a receiver
+      for (const fd of feederDirs) {
+        if (receiverDirs.includes(OPP[fd])) return OPP[fd];
+      }
+      // Otherwise point into a receiver that isn't exclusively feeding us
+      for (const rd of receiverDirs) {
+        if (!feederDirs.includes(rd)) return rd;
+      }
+      if (feederDirs.length > 0) return OPP[feederDirs[0]];
       return state.buildDir;
     }
     // If placing directly on top of a belt, align inline with the belt flow!
@@ -2082,9 +2799,14 @@
     bar.classList.add('show');
     if (state.tool === 'move') {
       if (pbtn) pbtn.style.display = 'none';
-      if (state.movingFrom) {
+      if (state.movingFrom?.isBeltMove) {
+        lbl.textContent = 'Reshaping Belt — Drag or click tile to bend path';
+        rbtn.style.display = 'none';
+        cbtn.textContent = 'Cancel';
+      } else if (state.movingFrom) {
         const def = BUILDINGS[state.movingFrom.building.type];
         lbl.textContent = `Moving ${def.name} — Tap or drop on tile`;
+        rbtn.textContent = 'Rotate (R)';
         rbtn.style.display = def.rotatable ? '' : 'none';
         cbtn.textContent = 'Cancel';
       } else {
@@ -2102,7 +2824,24 @@
       return;
     }
     const def = BUILDINGS[state.tool];
+    if (def?.isBelt) {
+      if (pbtn) pbtn.style.display = 'none';
+      if (state.beltBlueprint) {
+        const bp = state.beltBlueprint;
+        const srcName = bp.building ? BUILDINGS[bp.building.type].name : 'Tile';
+        lbl.textContent = `Blueprint: ${srcName} → Click target building or tile`;
+        rbtn.textContent = 'Flip Curve (R)';
+        rbtn.style.display = '';
+        cbtn.textContent = 'Cancel';
+      } else {
+        lbl.textContent = `Blueprint ${def.name} — Click 2 buildings or drag (Auto dir)`;
+        rbtn.style.display = 'none';
+        cbtn.textContent = 'Done';
+      }
+      return;
+    }
     lbl.textContent = def ? `Placing ${def.name}` : 'Build';
+    rbtn.textContent = 'Rotate (R)';
     rbtn.style.display = def?.rotatable ? '' : 'none';
     cbtn.textContent = 'Done';
     if (pbtn) {
@@ -2126,8 +2865,17 @@
   function beginMoveFrom(col, row) {
     const tile = getTile(col, row);
     if (!tile || !tile.building) return false;
+    if (BUILDINGS[tile.building.type].isBelt) {
+      const beltChain = collectBeltChainForBelt(tile.building);
+      state.movingFrom = {
+        col, row, building: tile.building, dragged: false,
+        isBeltMove: true, beltChain, chains: [], beltSet: beltChain.beltSet, _planCache: null
+      };
+      state.buildDir = tile.building.dir;
+      return true;
+    }
     const { chains, beltSet } = collectAttachedBelts(tile.building);
-    state.movingFrom = { col, row, building: tile.building, dragged: false, chains, beltSet, _planCache: null };
+    state.movingFrom = { col, row, building: tile.building, dragged: false, isBeltMove: false, chains, beltSet, _planCache: null };
     state.buildDir = tile.building.dir;
     return true;
   }
@@ -2195,35 +2943,37 @@
       destTile.building = null;
     }
 
-    // Move main building (and swap occupant if applicable)
-    b.col = destCol;
-    b.row = destRow;
-    if (def.rotatable) b.dir = plan.effDir;
-    b.justPlaced = 1.0;
-    if (def.isBelt) {
-      for (const it of b.beltItems) it.fromDir = (b.dir + 2) & 3;
-    }
-    if (rdb && rdb.beltItems?.length) {
-      const inSides = [OPP[rdb.dir], ...getInputDirs(b.type, b.dir)];
-      for (const it of rdb.beltItems) {
-        for (const sd of inSides) {
-          if (canAcceptItem(b, it.type, sd)) { pushItemInto(b, it.type, sd); break; }
+    if (!plan.isBeltReshape) {
+      // Move main building (and swap occupant if applicable)
+      b.col = destCol;
+      b.row = destRow;
+      if (def.rotatable) b.dir = plan.effDir;
+      b.justPlaced = 1.0;
+      if (def.isBelt) {
+        for (const it of b.beltItems) it.fromDir = (b.dir + 2) & 3;
+      }
+      if (rdb && rdb.beltItems?.length) {
+        const inSides = [OPP[rdb.dir], ...getInputDirs(b.type, b.dir)];
+        for (const it of rdb.beltItems) {
+          for (const sd of inSides) {
+            if (canAcceptItem(b, it.type, sd)) { pushItemInto(b, it.type, sd); break; }
+          }
         }
       }
-    }
 
-    if (other) {
-      other.col = srcCol;
-      other.row = srcRow;
-      other.justPlaced = 1.0;
-      if (BUILDINGS[other.type].isBelt) {
-        for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
+      if (other) {
+        other.col = srcCol;
+        other.row = srcRow;
+        other.justPlaced = 1.0;
+        if (BUILDINGS[other.type].isBelt) {
+          for (const it of other.beltItems) it.fromDir = (other.dir + 2) & 3;
+        }
+        srcTile.building = other;
+      } else if (srcTile.building === b) {
+        srcTile.building = null;
       }
-      srcTile.building = other;
-    } else if (srcTile.building === b) {
-      srcTile.building = null;
+      destTile.building = b;
     }
-    destTile.building = b;
 
     // Build rerouted belt segments
     const placedRefs = [];
@@ -2292,7 +3042,7 @@
 
     state.movingFrom = null;
     recordUndo({
-      kind: 'move', srcCol, srcRow, dstCol: destCol, dstRow: destRow,
+      kind: 'move', isBeltReshape: !!plan.isBeltReshape, srcCol, srcRow, dstCol: destCol, dstRow: destRow,
       prevDir, swapped: !!other, oldBelts, newBelts: placedRefs, cashDelta: plan.netCash
     });
     SFX.build();
@@ -5024,6 +5774,38 @@
       drawM(MESH.torusThin, state.pendingPlace.col + 0.5, 0.075, state.pendingPlace.row + 0.5, 1.06, 0.7, 1.06, '#ffea66', { emissive: '#ffd033', emStr: 0.95, unlit: true });
     }
 
+    // Blueprint belt anchor & target building rings
+    if (state.beltBlueprint && BUILDINGS[state.tool]?.isBelt) {
+      const bp = state.beltBlueprint;
+      drawM(MESH.torusThin, bp.col + 0.5, 0.08, bp.row + 0.5, 1.08, 0.72, 1.08, '#38bdf8', { emissive: '#0ea5e9', emStr: 0.95, unlit: true });
+      if (bp.anchorKind === 'building' && bp.building) {
+        for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+          const tb = state.grid[r][c].building;
+          if (!tb || tb === bp.building || BUILDINGS[tb.type].isBelt) continue;
+          if (canBuildingSupply(bp.building, tb) > 0 || canBuildingSupply(tb, bp.building) > 0) {
+            drawM(MESH.torusThin, c + 0.5, 0.06, r + 0.5, 1.02, 0.55, 1.02, '#67e8f9', { alpha: 0.55 + Math.sin(state.time * 5 + c) * 0.2, emissive: '#22d3ee', emStr: 0.65, unlit: true });
+          }
+        }
+      }
+      const tgt = state.hoverBuildingTile || state.hoverTile;
+      if (tgt) {
+        const tc = tgt.col, tr = tgt.row, tb = tgt.building || null;
+        const plan = getCachedBeltBlueprint(tc, tr, tb);
+        const canAfford = !plan || !plan.ok || state.cash >= plan.totalCost;
+        const ringCol = (!plan || !plan.ok || !canAfford) ? '#ff5959' : '#4ef274';
+        drawM(MESH.box, tc + 0.5, 0.035, tr + 0.5, 0.94, 0.04, 0.94, ringCol, { alpha: 0.36, unlit: true });
+        if (plan && plan.ok && plan.segs?.length > 0) {
+          const padCol = canAfford ? '#38bdf8' : '#ff8080';
+          for (const seg of plan.segs) {
+            drawM(MESH.box, seg.col + 0.5, 0.028, seg.row + 0.5, 0.90, 0.03, 0.90, padCol, { alpha: 0.24, unlit: true });
+            const gBelt = { type: seg.type, dir: seg.dir, col: seg.col, row: seg.row, beltOffset: (state.time * BUILDINGS[seg.type].speed) % 1 };
+            drawBelt3D(seg.col, seg.row, gBelt, true, seg.inDir);
+          }
+        }
+      }
+      return;
+    }
+
     // Hover highlight & 3D Ghost Preview
     const previewTile = state.pendingPlace || state.hoverTile;
     if (previewTile && state.tool !== 'select') {
@@ -5051,10 +5833,14 @@
             drawBelt3D(gb.col, gb.row, gBelt, true, gb.inDir);
           }
         }
-        const g = createBuilding(b.type, col, row, plan?.ok ? plan.effDir : state.buildDir);
-        g.level = b.level; g.shards = b.shards || 0;
-        if (BUILDINGS[b.type].isBelt) drawBelt3D(col, row, g, true);
-        else drawMachine3D(g, true);
+        if (state.movingFrom.isBeltMove) {
+          drawM(MESH.torusThin, col + 0.5, 0.08, row + 0.5, 1.06, 0.7, 1.06, '#38bdf8', { emissive: '#0ea5e9', emStr: 0.95, unlit: true });
+        } else {
+          const g = createBuilding(b.type, col, row, plan?.ok ? plan.effDir : state.buildDir);
+          g.level = b.level; g.shards = b.shards || 0;
+          if (BUILDINGS[b.type].isBelt) drawBelt3D(col, row, g, true);
+          else drawMachine3D(g, true);
+        }
       } else if (BUILDINGS[state.tool]) {
         const g = createBuilding(state.tool, col, row, state.buildDir);
         if (BUILDINGS[state.tool].isBelt) drawBelt3D(col, row, g, true);
@@ -5225,7 +6011,33 @@
 
     // Ghost Placement Status Pill
     const previewTile = state.pendingPlace || state.hoverTile;
-    if (previewTile && state.tool === 'move' && state.movingFrom) {
+    if (state.beltBlueprint && BUILDINGS[state.tool]?.isBelt) {
+      const tgt = state.hoverBuildingTile || state.hoverTile;
+      if (tgt) {
+        const tc = tgt.col, tr = tgt.row, tb = tgt.building || null;
+        const p = projectToScreen(tc + 0.5, 1.42, tr + 0.5);
+        const plan = getCachedBeltBlueprint(tc, tr, tb);
+        if (plan && plan.ok) {
+          if (plan.same) {
+            const c = BUILDINGS[state.tool].cost;
+            drawPill(p.x, p.y, state.beltBlueprint.anchorKind === 'tile' ? `✓ Place 1 Belt ($${c})` : 'Pick 2nd building or tile', 'rgba(12,68,94,0.94)', '#7af4ff');
+          } else if (state.cash < plan.totalCost) {
+            drawPill(p.x, p.y, `✗ Need $${plan.totalCost} (${plan.segs.length} belts)`, 'rgba(110,22,22,0.94)', '#ff8080');
+          } else if (plan.srcB && plan.dstB && !BUILDINGS[plan.srcB.type].isBelt && !BUILDINGS[plan.dstB.type].isBelt) {
+            const sn = BUILDINGS[plan.srcB.type].name;
+            const dn = BUILDINGS[plan.dstB.type].name;
+            const cnt = plan.segs.length;
+            const tag = cnt === 0 ? 'Direct link!' : `${cnt} Belt${cnt > 1 ? 's' : ''} ($${plan.totalCost})`;
+            drawPill(p.x, p.y, `✓ ${sn} → ${dn} · ${tag}`, 'rgba(16,96,42,0.95)', '#82ff9e');
+          } else {
+            const cnt = plan.segs.length;
+            drawPill(p.x, p.y, `✓ Blueprint · ${cnt} Belt${cnt > 1 ? 's' : ''} ($${plan.totalCost})`, 'rgba(12,68,94,0.95)', '#67e8f9');
+          }
+        } else {
+          drawPill(p.x, p.y, `✗ ${plan?.reason || 'No path'}`, 'rgba(110,22,22,0.94)', '#ff8080');
+        }
+      }
+    } else if (previewTile && state.tool === 'move' && state.movingFrom) {
       const { col, row } = previewTile;
       const p = projectToScreen(col + 0.5, 1.38, row + 0.5);
       const chk = getCachedMovePlan(col, row);
@@ -5235,7 +6047,12 @@
         let label = '✓ Move';
         let bg = 'rgba(12,68,94,0.94)', br = '#7af4ff';
         if (chk.same) {
-          label = 'Keep / Rotate';
+          label = state.movingFrom.isBeltMove ? 'Drag to reshape belt' : 'Keep / Rotate';
+        } else if (state.movingFrom.isBeltMove) {
+          if (chk.addedBelts > 0 && chk.removedBelts === 0) label = `✓ Reshape Belt · +${chk.addedBelts} Belt${chk.addedBelts > 1 ? 's' : ''}${deltaStr}`;
+          else if (chk.removedBelts > 0 && chk.addedBelts === 0) label = `✓ Reshape Belt · -${chk.removedBelts} Belt${chk.removedBelts > 1 ? 's' : ''}${deltaStr}`;
+          else if (chk.netCash !== 0) label = `✓ Reshape Belt${deltaStr}`;
+          else label = '✓ Reshape Belt · Synced';
         } else if (chk.blockedChains > 0) {
           label = `⚠ Move (belt blocked)${deltaStr}`;
           bg = 'rgba(116,66,14,0.95)'; br = '#ffcb5c';
@@ -5266,7 +6083,7 @@
         else drawPill(p.x, p.y, chk.replaceBelt ? `✓ Upgrade +$${cost}` : (chk.overBelt ? `✓ Splice $${cost}` : `✓ $${cost}`), 'rgba(16,96,42,0.94)', '#82ff9e');
       } else if (chk.reason) {
         const existingBelt = def.isBelt && getTile(col, row)?.building && BUILDINGS[getTile(col, row).building.type].isBelt;
-        if (existingBelt) drawPill(p.x, p.y, '↻ Tap to rotate belt', 'rgba(18,64,108,0.94)', '#7cd4ff');
+        if (existingBelt) drawPill(p.x, p.y, '↻ Click to blueprint from belt', 'rgba(18,64,108,0.94)', '#7cd4ff');
         else drawPill(p.x, p.y, `✗ ${chk.reason}`, 'rgba(110,22,22,0.94)', '#ff8080');
       }
     }
@@ -5456,6 +6273,8 @@
 
   function setTool(tool) {
     if (tool !== 'move') state.movingFrom = null;
+    if (!BUILDINGS[tool]?.isBelt) state.beltBlueprint = null;
+    state.isDraggingBeltUpgrade = false;
     state.pendingPlace = null;
     state.isAimingBuild = false;
     state.dirLockedByUser = false;
@@ -5672,6 +6491,8 @@
     else if (def.upgradeCosts) { upg.style.display = ''; upg.textContent = 'MAX LV'; upg.disabled = true; }
     else upg.style.display = 'none';
     document.getElementById('inspRotateBtn').style.display = def.rotatable ? '' : 'none';
+    const cBtn = document.getElementById('inspConnectBtn');
+    if (cBtn) cBtn.style.display = b.type !== 'geothermal' ? '' : 'none';
     el.classList.add('open');
     updateHUD();
   }
@@ -5772,6 +6593,7 @@
   function resetPointerState() {
     activePointers.clear(); pinchDist = 0;
     state.isPanning = false; state.isOrbiting = false; state.isDraggingBelt = false; state.isDraggingDelete = false;
+    state.isDraggingBeltUpgrade = false;
     state.isAimingBuild = false; state.lastBeltTile = null; panGrab = null;
     state.tappedExistingBelt = null; state.beltDragCount = 0;
     canvas.classList.remove('panning');
@@ -5803,7 +6625,7 @@
       pinchPitch = state.targetPitch;
       pinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
       state.isPanning = false; state.isOrbiting = false; state.isDraggingBelt = false;
-      state.isDraggingDelete = false; state.isAimingBuild = false; state.didDrag = true;
+      state.isDraggingDelete = false; state.isAimingBuild = false; state.isDraggingBeltUpgrade = false; state.didDrag = true;
       return;
     }
     if (activePointers.size > 2) return;
@@ -5839,11 +6661,29 @@
     if (!inBounds(col, row)) { startPan(e, w); return; }
     if (state.tool === 'delete') { state.isDraggingDelete = true; demolishBuilding(col, row); return; }
     if (BUILDINGS[state.tool]?.isBelt) {
-      state.isDraggingBelt = true; state.lastBeltTile = null; state.beltDragCount = 0;
-      const cur = getTile(col, row)?.building;
+      const picked = pickBuilding3D(ray, col, row);
+      const targetCol = picked ? picked.col : col;
+      const targetRow = picked ? picked.row : row;
+      const targetB = picked ? picked.building : null;
+      if (state.beltBlueprint) {
+        commitBeltBlueprint(targetCol, targetRow, targetB);
+        return;
+      }
       const def = BUILDINGS[state.tool];
-      state.tappedExistingBelt = (cur && BUILDINGS[cur.type].isBelt && def.beltRank <= BUILDINGS[cur.type].beltRank) ? { col, row } : null;
-      handleBeltDragTo(col, row); return;
+      if (targetB && BUILDINGS[targetB.type].isBelt && def.beltRank > BUILDINGS[targetB.type].beltRank) {
+        placeBuilding(state.tool, targetCol, targetRow, targetB.dir);
+        state.isDraggingBeltUpgrade = true;
+        return;
+      }
+      state.beltBlueprint = {
+        anchorKind: targetB ? (BUILDINGS[targetB.type].isBelt ? 'belt' : 'building') : 'tile',
+        col: targetCol, row: targetRow, building: targetB,
+        routeVariant: 0, dragged: false, _cache: null
+      };
+      state.panStart = { x: e.clientX, y: e.clientY };
+      updateRotateBar();
+      SFX.belt();
+      return;
     }
     if (nonBeltBuild) {
       if (isTouch) {
@@ -5898,9 +6738,26 @@
     const isTouch = e.pointerType === 'touch';
     const nonBeltBuild = BUILDINGS[state.tool] && !BUILDINGS[state.tool].isBelt;
     const useOffset = isTouch && (state.isAimingBuild || (state.tool === 'move' && !!state.movingFrom));
-    const { col, row } = getTileFromPointer(e.clientX, e.clientY, useOffset);
+    const { col, row, ray } = getTileFromPointer(e.clientX, e.clientY, useOffset);
     state.hoverTile = inBounds(col, row) ? { col, row } : null;
+    state.hoverBuildingTile = (BUILDINGS[state.tool]?.isBelt && inBounds(col, row)) ? pickBuilding3D(ray, col, row) : null;
 
+    if (BUILDINGS[state.tool]?.isBelt && !state.beltBlueprint && !state.dirLockedByUser && state.hoverTile) {
+      state.buildDir = suggestBuildDir(state.tool, col, row);
+    }
+    if (state.beltBlueprint && activePointers.size === 1) {
+      if (state.panStart && Math.hypot(e.clientX - state.panStart.x, e.clientY - state.panStart.y) > 14) {
+        state.beltBlueprint.dragged = true;
+      }
+      return;
+    }
+    if (state.isDraggingBeltUpgrade && BUILDINGS[state.tool]?.isBelt && inBounds(col, row)) {
+      const cur = getTile(col, row)?.building;
+      if (cur && BUILDINGS[cur.type].isBelt && BUILDINGS[state.tool].beltRank > BUILDINGS[cur.type].beltRank) {
+        placeBuilding(state.tool, col, row, cur.dir);
+      }
+      return;
+    }
     if (nonBeltBuild && !state.dirLockedByUser && state.hoverTile && !state.pendingPlace) {
       state.buildDir = suggestBuildDir(state.tool, col, row);
     }
@@ -5937,9 +6794,28 @@
 
     if (!wasMulti && state.isOrbiting) {
       if (!state.didDrag && orbitStart.button === 2) {
-        if (state.tool !== 'select') setTool('select');
+        if (state.beltBlueprint) { state.beltBlueprint = null; updateRotateBar(); }
+        else if (state.tool !== 'select') setTool('select');
         else if (state.selectedTile) { state.selectedTile = null; updateInspector(); }
       }
+      if (activePointers.size === 0) resetPointerState();
+      return;
+    }
+    if (!wasMulti && state.beltBlueprint && state.beltBlueprint.dragged && BUILDINGS[state.tool]?.isBelt && e.target === canvas) {
+      const { col, row, ray } = getTileFromPointer(e.clientX, e.clientY);
+      const picked = pickBuilding3D(ray, col, row);
+      const tc = picked ? picked.col : col;
+      const tr = picked ? picked.row : row;
+      const tb = picked ? picked.building : null;
+      if (tc !== state.beltBlueprint.col || tr !== state.beltBlueprint.row) {
+        commitBeltBlueprint(tc, tr, tb);
+      } else {
+        state.beltBlueprint.dragged = false;
+      }
+      if (activePointers.size === 0) resetPointerState();
+      return;
+    }
+    if (!wasMulti && state.isDraggingBeltUpgrade) {
       if (activePointers.size === 0) resetPointerState();
       return;
     }
@@ -6041,10 +6917,19 @@
     }
     state.keys[e.code] = true;
     if (e.code === 'KeyR') {
-      if (state.selectedTile) {
+      if (state.beltBlueprint) {
+        state.beltBlueprint.routeVariant ^= 1;
+        state.beltBlueprint._cache = null;
+        SFX.belt();
+      } else if (state.selectedTile) {
         const b = getTile(state.selectedTile.col, state.selectedTile.row)?.building;
         if (b && BUILDINGS[b.type].rotatable) { b.dir = (b.dir + 1) & 3; SFX.belt(); updateInspector(); }
       } else { state.buildDir = (state.buildDir + 1) & 3; state.dirLockedByUser = true; SFX.belt(); }
+    } else if (e.code === 'KeyC') {
+      if (state.selectedTile) startBeltBlueprintFrom(state.selectedTile.col, state.selectedTile.row);
+      else if (state.hoverTile && getTile(state.hoverTile.col, state.hoverTile.row)?.building) {
+        startBeltBlueprintFrom(state.hoverTile.col, state.hoverTile.row);
+      }
     } else if (e.code === 'KeyZ') {
       performUndo();
     } else if (e.code === 'KeyF') {
@@ -6099,6 +6984,12 @@
     });
   });
   document.getElementById('rotateBtn').addEventListener('click', () => {
+    if (state.beltBlueprint) {
+      state.beltBlueprint.routeVariant ^= 1;
+      state.beltBlueprint._cache = null;
+      SFX.belt();
+      return;
+    }
     state.buildDir = (state.buildDir + 1) & 3;
     state.dirLockedByUser = true;
     SFX.belt();
@@ -6106,7 +6997,10 @@
   document.getElementById('confirmPlaceBtn').addEventListener('click', tryConfirmPendingPlace);
   document.getElementById('undoBtn').addEventListener('click', performUndo);
   document.getElementById('cancelBuildBtn').addEventListener('click', () => {
-    if (state.pendingPlace) {
+    if (state.beltBlueprint) {
+      state.beltBlueprint = null;
+      updateRotateBar();
+    } else if (state.pendingPlace) {
       state.pendingPlace = null;
       updateRotateBar();
     } else if (state.tool === 'move' && state.movingFrom) {
@@ -6126,6 +7020,9 @@
   document.getElementById('inspUpgradeBtn').addEventListener('click', () => {
     const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
     if (b) upgradeBuilding(b);
+  });
+  document.getElementById('inspConnectBtn').addEventListener('click', () => {
+    if (state.selectedTile) startBeltBlueprintFrom(state.selectedTile.col, state.selectedTile.row);
   });
   document.getElementById('inspMoveBtn').addEventListener('click', () => {
     if (state.selectedTile) startMovingBuilding(state.selectedTile.col, state.selectedTile.row);

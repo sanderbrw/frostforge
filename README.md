@@ -16,14 +16,14 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
   - **Timber Logger** → **Charcoal Kiln** → Coal Briquettes (also fuels **Coal Generators**)
   - **Ore Drill** (`2×` on Pure veins) → **Blast Smelter** (Steel Ingots / Copper Ingots) → **Wire Refiner** (Copper Coils / Cryo Lenses) → **Frost Assembler** (Frost Turbines) → **Cryo Forge** (Cryo Cores)
   - **Multi-Recipe Pinning**: Pin multi-recipe machines (e.g., Blast Smelter, Wire Refiner) directly inside the Inspector (`Auto` or specific recipe), persisted across saves.
-  - **Welded Auto-Curving 3D Conveyors** (`Mk.1`, `Mk.2`, `Mk.3` — drag over lower belts to upgrade in place), **Splitters**, **Mergers**, **48-item FIFO Storage Buffers**, and dual-dock **Loading Hoppers** feeding Expedition Rovers.
+  - **Blueprint 2-Building Auto-Connect & Automatic Belt Direction** (`Mk.1`, `Mk.2`, `Mk.3` — drag over lower belts to upgrade in place): click or drag between any two buildings/tiles (or use **`Connect` / `C`** in the Inspector) to preview and lay a complete curved 3D conveyor path in one atomic undoable batch. Flow direction is **detected automatically** (producer → consumer, even if clicked in reverse), and pressing **`R`** toggles **`Flip Curve`**. Also supports **Splitters**, **Mergers**, **48-item FIFO Storage Buffers**, and dual-dock **Loading Hoppers** feeding Expedition Rovers.
   - **Power Grid** (`50 MW` starter hub, **Coal Generators**, **Geothermal Plants**) with proportional brownout — click the **Power Pill** anytime to check grid health or jump straight to a starved Coal Generator.
   - **Cryo Slugs & Supply Drop Crates** granting **Cryo Shards** for 3-level machine overclocking (`150% / 200% / 250%`).
 - **Effortless FICSIT-Inspired UI/UX (Desktop + Mobile)**
   - **Obsidian Glass Blueprint Preview Bar** appears above the dock on hover/selection showing name, description, rate/min, MW badge, and deposit terrain tag.
-  - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Waiting`, `Output Full`, `Brownout`), recipe-pin chips, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
+  - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Waiting`, `Output Full`, `Brownout`), recipe-pin chips, **`Connect` (`C`)**, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
   - Glowing 3D **valid-tile deposit beacon rings & bobbing cones**, **smart auto-orientation**, **floating ghost status pills**, and **drag-to-aim + touch offset + `Place ✓`** on mobile.
-  - **Free `Move` Tool with Attached-Belt Auto-Rerouting** (lifts & previews curved 3D ghost belts as you move or rotate a building, keeps items flowing, charges/refunds only belt length changes) and **Atomic Multi-Step Undo** (undoes builds, moves+belts, and demolishes cleanly).
+  - **Free `Move` Tool with Attached-Belt Auto-Rerouting & Elastic Belt Reshaping** (relocate/rotate buildings with live rerouted ghost belts, or grab any middle belt segment to bend the chain while staying connected on both ends; charges/refunds only length changes) and **Atomic Multi-Step Undo** (undoes builds, blueprint belt batches, moves, belt reshapes, and demolishes cleanly).
 - **Engagement & Auto-Save**
   - Express Rush Orders with Streak (`🔥`) and 20s **Hyper-Overdrive (`2×`)** surge, Flow Momentum multiplier (`1.0×–1.5×`), Mastery Ranks, Live Analytics Codex (with FPS), and `localStorage` auto-save (`frostforge_v2_save` compatible).
 
@@ -32,15 +32,16 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
 | Input | Action |
 |---|---|
 | `Right-Drag` / `Middle-Drag` / `Alt+Drag` | Free 360° 3D camera orbit & tilt |
-| `Right-Click` (no drag) | Quick-cancel build mode or close Inspector |
+| `Right-Click` (no drag) | Cancel active blueprint / build mode or close Inspector |
 | `Orbit` button (top-right) / 2-finger twist | Mobile free 3D orbit & tilt |
 | `E` / `Shift+E` (or `,` / `.`) | Spin camera smoothly yaw CW / CCW |
 | `[` / `]` | Tilt camera pitch lower / higher |
-| `Drag Belt` | Lay auto-curving 3D conveyors & upgrade lower belts |
-| `Tap Belt` (belt tool) | Rotate an existing belt 90° |
-| `R` | Rotate machine / belt direction |
-| `F` / `Move` button | Relocate or rotate building (auto-reroutes attached belts!) |
-| `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, move, or demolish |
+| `Click A → B` / `Drag A → B` (belt tool) | Blueprint auto-connect 2 buildings (auto-detects flow direction) |
+| `C` / `Connect` button (Inspector) | Start a blueprint belt connection from the selected building |
+| `Drag Belt` (over lower tier) | Upgrade existing belts to Mk.2 / Mk.3 in place |
+| `R` | Rotate machine or **`Flip Curve`** during blueprint belt preview |
+| `F` / `Move` button | Relocate/rotate building (auto-reroutes belts) or bend any belt segment |
+| `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, belt blueprint batch, move, reshape, or demolish |
 | `Q` / `Copy` button | Eyedropper copy tool under cursor or Inspector |
 | `WASD` / Arrow keys | Move the lead arctic worker (camera-relative) |
 | `M` | Toggle interactive sector minimap |
