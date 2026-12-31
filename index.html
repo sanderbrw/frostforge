@@ -112,19 +112,36 @@
   .stat-pill.power-ok { border-color: rgba(120, 225, 160, 0.42); color: #9effb8; }
   .stat-pill.power-warn { border-color: rgba(255, 190, 68, 0.75); color: #ffd470; background: rgba(68, 46, 14, 0.88); }
   .stat-pill.power-low { border-color: rgba(255, 95, 95, 0.85); color: #ff9c9c; background: rgba(72, 22, 24, 0.9); animation: cashPop 0.9s infinite; }
-  .stat-pill.shards { border-color: rgba(105, 225, 255, 0.48); color: #8be8ff; }
+  .stat-pill.shards { border-color: rgba(105, 225, 255, 0.48); color: #8be8ff; cursor: pointer; }
+  .stat-pill.shards:hover { filter: brightness(1.12); }
+  .stat-pill.tickets {
+    border-color: rgba(255, 198, 72, 0.55); color: #ffd873; cursor: pointer;
+    background: linear-gradient(180deg, rgba(46, 36, 16, 0.88), rgba(28, 22, 10, 0.90));
+  }
+  .stat-pill.tickets:hover { filter: brightness(1.12); }
+  .stat-pill.tickets.has-tickets {
+    border-color: #fde047;
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.4), var(--shadow-hud);
+    animation: cashPop 1.4s infinite;
+  }
 
   /* Tier Milestone Pill */
   .tier-pill {
-    flex: 0 1 356px; min-width: 240px; border-radius: 16px;
-    padding: 6px 13px; flex-direction: column; align-items: stretch; gap: 4px;
+    flex: 0 1 368px; min-width: 244px; border-radius: 16px;
+    padding: 6px 13px; flex-direction: column; align-items: stretch; gap: 3px;
     background: linear-gradient(180deg, rgba(26, 42, 66, 0.92), rgba(16, 27, 44, 0.94));
+    cursor: pointer; transition: filter 0.14s ease, border-color 0.14s ease;
   }
+  .tier-pill:hover { filter: brightness(1.08); border-color: rgba(125, 211, 252, 0.48); }
   .tier-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; gap: 8px; }
   .tier-tag {
     background: linear-gradient(180deg, #ffbe44, #e68a00); color: #2b1800;
     padding: 1px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 900;
     text-transform: uppercase; letter-spacing: 0.35px; flex-shrink: 0;
+  }
+  .tier-chevron {
+    font-size: 9.5px; font-weight: 900; color: #7dd3fc; background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 999px; padding: 0 6px; flex-shrink: 0;
   }
   .rank-tag { color: #ffd87d; font-size: 10px; font-weight: 800; white-space: nowrap; }
   .tier-goal-text { color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -133,6 +150,12 @@
   .tier-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2295eb, #4de0ff); transition: width 0.3s ease; }
   .tier-reward { font-size: 10px; font-weight: 700; color: #a9c6e8; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
   .tier-reward span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .tier-micro-step {
+    font-size: 10px; font-weight: 800; color: #fde68a; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; padding-top: 2px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .tier-micro-step:empty { display: none; }
 
   /* Top-Right Action Buttons */
   .hud-actions { pointer-events: auto; display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
@@ -156,7 +179,7 @@
 
   /* Express Contract Card (Hooked Loop) */
   .contract-card {
-    position: fixed; left: 12px; top: 74px; width: 222px;
+    position: fixed; left: 12px; top: 88px; width: 228px;
     pointer-events: auto; z-index: 15;
     background: linear-gradient(180deg, rgba(24, 38, 58, 0.90), rgba(16, 26, 42, 0.92));
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -173,16 +196,25 @@
     animation: claimGlow 1s infinite alternate;
   }
   @keyframes claimGlow { to { transform: scale(1.025); } }
-  .contract-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 900; }
+  .contract-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 900; }
+  .contract-head-btns { display: flex; align-items: center; gap: 3px; }
   .contract-title { color: #ffd470; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .contract-streak { background: rgba(255, 140, 35, 0.25); color: #ffb366; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 900; }
+  .contract-icon-btn {
+    width: 19px; height: 19px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.08); color: #d8ecff; font-size: 10px; font-weight: 900;
+    cursor: pointer; padding: 0; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .contract-icon-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: #7dd3fc; color: #fff; }
   .contract-toggle {
     background: none; border: none; color: #b5cbe4; font-size: 13px; font-weight: 900;
     cursor: pointer; padding: 0 3px; line-height: 1;
   }
   .contract-body { display: flex; flex-direction: column; gap: 5px; }
-  .contract-desc { font-size: 11.5px; font-weight: 800; color: var(--text-main); display: flex; justify-content: space-between; align-items: center; }
-  .contract-timer { font-size: 10.5px; font-weight: 800; color: #9fc4eb; font-variant-numeric: tabular-nums; }
+  .contract-desc { font-size: 11.5px; font-weight: 800; color: var(--text-main); display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+  .contract-goal-wrap { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+  .contract-goal-wrap span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .contract-timer { font-size: 10.5px; font-weight: 800; color: #9fc4eb; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .contract-bar { height: 6px; border-radius: 999px; background: rgba(8, 15, 25, 0.72); overflow: hidden; }
   .contract-fill { height: 100%; background: linear-gradient(90deg, #ffae2b, #ffe066); transition: width 0.25s ease; }
   .contract-card.ready .contract-fill { background: linear-gradient(90deg, #29c742, #78ff8c); }
@@ -213,7 +245,7 @@
 
   /* Surge Banner */
   .surge-banner {
-    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
     pointer-events: none; z-index: 25; display: none;
     background: linear-gradient(90deg, #ff8800, #ffd447, #ff8800);
     color: #361800; padding: 4px 16px; border-radius: 999px;
@@ -224,7 +256,7 @@
 
   /* Toast notification */
   .toast-wrap {
-    position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
     pointer-events: none; z-index: 35;
     display: flex; flex-direction: column; align-items: center; gap: 7px;
   }
@@ -243,10 +275,10 @@
   .hud-bottom { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
 
   .rotate-hint-bar {
-    pointer-events: auto; display: none; align-items: center; gap: 7px;
+    pointer-events: auto; display: none; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
     background: rgba(20, 32, 49, 0.90); border: 1.5px solid rgba(255,255,255,0.28);
     border-radius: 999px; padding: 4px 12px; font-size: 11.5px; font-weight: 800;
-    box-shadow: var(--shadow-hud);
+    box-shadow: var(--shadow-hud); max-width: min(96vw, 820px);
   }
   .rotate-hint-bar.show { display: inline-flex; }
   .rotate-chip {
@@ -260,6 +292,12 @@
     font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .confirm-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+  .upgrade-all-chip {
+    background: linear-gradient(180deg, #f59e0b, #b45309); color: #fff;
+    border: 1px solid #fde68a; border-radius: 999px; padding: 3px 10px;
+    font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .upgrade-all-chip:disabled { opacity: 0.45; cursor: not-allowed; }
   .undo-chip {
     background: rgba(255, 200, 82, 0.22); color: #ffe099;
     border: 1px solid rgba(255, 200, 82, 0.6); border-radius: 999px;
@@ -332,7 +370,7 @@
 
   /* Inspector Popover */
   .inspector {
-    position: fixed; right: 12px; bottom: 118px; width: 266px;
+    position: fixed; right: 12px; bottom: 118px; width: 292px;
     pointer-events: auto; background: var(--hud-bg-solid);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border: 1.5px solid rgba(130, 210, 255, 0.42); border-radius: 18px;
@@ -373,13 +411,17 @@
   .oc-pip.on { background: #47e0ff; border-color: #d6fbff; box-shadow: 0 0 6px #47e0ff; }
   .insp-item-row { display: none; gap: 5px; }
   .insp-item-row.show { display: flex; }
-  .insp-btns { display: flex; gap: 4px; }
+  .insp-btns { display: flex; gap: 4px; flex-wrap: wrap; }
   .insp-btn {
     flex: 1; border-radius: 10px; padding: 7px 5px; font-family: inherit;
     font-size: 10.5px; font-weight: 900; cursor: pointer; border: 1.5px solid transparent; color: #fff; white-space: nowrap;
   }
   .insp-btn:disabled { opacity: 0.44; cursor: not-allowed; }
   .insp-btn.upgrade { background: linear-gradient(180deg, #3bd154, #1d9630); border-color: #9bf7aa; box-shadow: 0 2px 0 #136120; }
+  .insp-btn.up-line {
+    background: linear-gradient(180deg, #f59e0b, #b45309);
+    border-color: #fde68a; box-shadow: 0 2px 0 #78350f;
+  }
   .insp-btn.move { flex: 0 0 auto; background: linear-gradient(180deg, #1ea3db, #116a99); border-color: #8ee6ff; padding: 7px 8px; }
   .insp-btn.connect { flex: 0 0 auto; background: linear-gradient(180deg, #0ea5e9, #0369a1); border-color: #7dd3fc; padding: 7px 8px; }
   .insp-btn.take { background: rgba(255, 178, 56, 0.25); border-color: rgba(255, 204, 102, 0.65); color: #ffe29e; padding: 5px 8px; }
@@ -401,8 +443,9 @@
   .insp-recipe-row.show { display: flex; }
   .recipe-chip {
     background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
-    color: var(--text-sub); border-radius: 8px; padding: 3px 8px;
+    color: var(--text-sub); border-radius: 8px; padding: 3px 7px;
     font-family: inherit; font-size: 10px; font-weight: 800; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
     transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   }
   .recipe-chip.active {
@@ -429,29 +472,89 @@
   .quality-btn { font-size: 10px; font-weight: 900; letter-spacing: 0.4px; color: #7dd3fc; padding: 0 8px; }
   .quality-btn.eco { color: #86efac; border-color: rgba(34, 197, 94, 0.55); }
 
-  /* Modal (Recipes & Analytics) */
+  /* FICSIT Codex & Hub Modal (4 Tabs: Recipes, Goals, AWESOME Shop, Analytics) */
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(11, 22, 38, 0.62);
-    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    position: fixed; inset: 0; background: rgba(7, 14, 24, 0.68);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     z-index: 40; display: none; align-items: center; justify-content: center; padding: 14px;
   }
   .modal-backdrop.open { display: flex; }
   .modal-card {
-    width: min(560px, 100%); max-height: 86vh; overflow-y: auto;
-    background: linear-gradient(180deg, rgba(26, 42, 64, 0.98), rgba(16, 27, 44, 0.98));
-    border: 2px solid rgba(130, 208, 255, 0.42); border-radius: 22px;
-    box-shadow: 0 24px 60px rgba(5, 14, 28, 0.6); padding: 18px; color: var(--text-main); pointer-events: auto;
+    width: min(720px, 100%); max-height: 88vh; overflow-y: auto;
+    background: linear-gradient(180deg, rgba(16, 26, 40, 0.98), rgba(11, 18, 29, 0.99));
+    border: 1.5px solid rgba(130, 208, 255, 0.36); border-radius: 22px;
+    box-shadow: 0 24px 64px rgba(3, 10, 20, 0.72), inset 0 1px 0 rgba(255,255,255,0.12);
+    padding: 18px; color: var(--text-main); pointer-events: auto;
   }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
-  .modal-title { font-size: 18px; font-weight: 900; }
-  .modal-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-  .modal-tab {
-    flex: 1; padding: 7px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.16);
-    background: rgba(255,255,255,0.06); color: var(--text-sub);
-    font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+  .modal-title { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  .modal-title .ficsit-tag {
+    font-size: 9.5px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 6px; background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);
   }
-  .modal-tab.active { background: rgba(42, 162, 250, 0.35); border-color: #6fd0ff; color: #fff; }
+  .modal-tabs { display: flex; gap: 5px; margin-bottom: 14px; flex-wrap: wrap; }
+  .modal-tab {
+    flex: 1; min-width: 96px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05); color: var(--text-sub);
+    font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .modal-tab:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .modal-tab.active { background: linear-gradient(180deg, rgba(42, 162, 250, 0.42), rgba(19, 108, 178, 0.42)); border-color: #6fd0ff; color: #fff; }
+
+  /* Recipes Toolbar & Expandable Cards */
+  .codex-toolbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 11px; }
+  .filter-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filter-pill {
+    padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.05); color: var(--text-sub);
+    font-family: inherit; font-size: 10.5px; font-weight: 800; cursor: pointer;
+  }
+  .filter-pill.active { background: rgba(56, 189, 248, 0.24); border-color: #38bdf8; color: #fff; }
+  .codex-search {
+    flex: 1 1 170px; max-width: 240px; padding: 6px 10px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(8, 15, 25, 0.72);
+    color: var(--text-main); font-family: inherit; font-size: 11.5px; font-weight: 700; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .codex-search:focus { border-color: #38bdf8; }
   .recipe-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+  .recipe-card {
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 13px; padding: 9px 11px; display: flex; flex-direction: column; gap: 7px;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .recipe-card:hover { background: rgba(255,255,255,0.075); border-color: rgba(125, 211, 252, 0.34); }
+  .recipe-card.expanded { border-color: rgba(56, 189, 248, 0.58); background: rgba(20, 42, 68, 0.42); }
+  .recipe-card.locked-rec { opacity: 0.65; }
+  .recipe-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; cursor: pointer; }
+  .recipe-io { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 800; }
+  .recipe-meta-tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .codex-mini-tag {
+    font-size: 9.5px; font-weight: 900; padding: 2px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.14);
+    font-variant-numeric: tabular-nums;
+  }
+  .codex-mini-tag.val { color: #86efac; border-color: rgba(34, 197, 94, 0.4); background: rgba(20, 83, 45, 0.32); }
+  .codex-mini-tag.tier { color: #fde68a; border-color: rgba(245, 158, 11, 0.4); background: rgba(120, 53, 15, 0.3); }
+  .codex-mini-tag.rate { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); background: rgba(12, 74, 110, 0.3); }
+  .recipe-actions { display: flex; gap: 5px; align-items: center; }
+  .mini-act-btn {
+    padding: 4px 9px; border-radius: 8px; border: 1px solid rgba(125, 211, 252, 0.45);
+    background: rgba(14, 116, 144, 0.4); color: #e0f2fe;
+    font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer; white-space: nowrap;
+  }
+  .mini-act-btn:hover:not(:disabled) { background: rgba(14, 165, 233, 0.55); }
+  .mini-act-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .mini-act-btn.gold { background: rgba(180, 83, 9, 0.45); border-color: rgba(253, 230, 138, 0.55); color: #fef3c7; }
+  .mini-act-btn.green { background: rgba(21, 128, 61, 0.48); border-color: rgba(134, 239, 172, 0.55); color: #dcfce7; }
+  .recipe-tree {
+    border-top: 1px dashed rgba(255,255,255,0.14); padding-top: 7px;
+    display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #cbd5e1;
+  }
+  .tree-node { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,0.2); }
+  .tree-used-in { font-size: 10.5px; color: #94a3b8; margin-top: 3px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .recipe-row {
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
     border-radius: 12px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between;
@@ -459,14 +562,76 @@
   }
   .recipe-chain { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .recipe-val { color: #82f094; font-size: 11.5px; font-weight: 900; font-variant-numeric: tabular-nums; }
-  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .controls-details { background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px 10px; }
+  .controls-details summary { font-size: 11.5px; font-weight: 900; color: #93c5fd; cursor: pointer; list-style: none; }
+  .controls-details summary::-webkit-details-marker { display: none; }
+  .controls-details[open] summary { margin-bottom: 8px; }
+
+  /* Goals Tab */
+  .goal-section-title {
+    font-size: 10.5px; font-weight: 900; color: #93c5fd; text-transform: uppercase;
+    letter-spacing: 0.55px; margin: 12px 0 6px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .goal-section-title:first-child { margin-top: 0; }
+  .health-alert-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 800;
+    background: rgba(120, 53, 15, 0.34); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a;
+  }
+  .health-alert-row.block { background: rgba(127, 29, 29, 0.38); border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
+  .health-alert-row.ok { background: rgba(20, 83, 45, 0.36); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+  .pioneer-step-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 800;
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .pioneer-step-row.done { opacity: 0.62; border-color: rgba(34, 197, 94, 0.35); background: rgba(20, 83, 45, 0.22); }
+  .pioneer-step-row.active { border-color: rgba(250, 204, 21, 0.55); background: rgba(113, 63, 18, 0.24); }
+  .tier-road-card {
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .tier-road-card.current { border-color: #38bdf8; background: rgba(12, 74, 110, 0.26); }
+  .tier-road-card.done { border-color: rgba(34, 197, 94, 0.42); background: rgba(20, 83, 45, 0.2); }
+  .tier-road-card.locked { opacity: 0.62; }
+
+  /* AWESOME Shop Tab */
+  .shop-hero {
+    background: linear-gradient(135deg, rgba(66, 46, 12, 0.72), rgba(24, 38, 58, 0.85));
+    border: 1.5px solid rgba(251, 191, 36, 0.48); border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .shop-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .shop-ticket-big { font-size: 20px; font-weight: 900; color: #fde047; font-variant-numeric: tabular-nums; }
+  .shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .shop-card {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 13px; padding: 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .shop-card-title { font-size: 13px; font-weight: 900; color: #fff; display: flex; justify-content: space-between; gap: 6px; }
+  .shop-card-desc { font-size: 11px; color: var(--text-sub); font-weight: 700; line-height: 1.3; }
+  .shop-pips { display: flex; gap: 4px; align-items: center; }
+  .shop-pip { width: 12px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); }
+  .shop-pip.on { background: #fbbf24; border-color: #fef08a; box-shadow: 0 0 6px rgba(251,191,36,0.55); }
+  .shop-buy-btn {
+    padding: 6px 10px; border-radius: 9px; border: 1.5px solid #fde68a;
+    background: linear-gradient(180deg, #f59e0b, #b45309); color: #fff;
+    font-family: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .shop-buy-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.4); }
+
+  /* Analytics Bars */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
   .stat-card {
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
     border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px;
   }
   .stat-card .k { font-size: 10px; font-weight: 800; color: var(--text-sub); text-transform: uppercase; }
   .stat-card .v { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; }
-  .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; font-size: 11.5px; color: var(--text-sub); font-weight: 700; margin-bottom: 14px; }
+  .bar-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(0,0,0,0.35); overflow: hidden; margin-top: 3px; }
+  .bar-fill-prod { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); border-radius: 999px; }
+  .bar-fill-ship { height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); border-radius: 999px; }
+  .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; font-size: 11.5px; color: var(--text-sub); font-weight: 700; }
   .control-item { background: rgba(255,255,255,0.05); border-radius: 9px; padding: 6px 9px; }
   .kbd { display: inline-block; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.28); border-radius: 5px; padding: 0 5px; font-size: 10.5px; font-weight: 900; color: #fff; }
   .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.45); }
@@ -486,14 +651,17 @@
     .action-btn.icon-only { width: 32px; }
     .hud-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
     .action-btn.hide-sm, .action-btn .hide-sm { display: none; }
-    .contract-card { top: 162px; left: 7px; width: 196px; padding: 7px 9px; }
+    .contract-card { top: 176px; left: 7px; width: 204px; padding: 7px 9px; }
     .contract-card.collapsed { width: auto; }
     .minimap-wrap { left: 7px; bottom: 116px; }
     #minimapCanvas { width: 126px; height: 97px; }
     .inspector { left: 7px; right: 7px; width: auto; bottom: 114px; }
-    .toast-wrap { top: 204px; }
-    .surge-banner { top: 162px; right: 7px; left: auto; transform: none; font-size: 10.5px; }
+    .toast-wrap { top: 218px; }
+    .surge-banner { top: 176px; right: 7px; left: auto; transform: none; font-size: 10.5px; }
     .dock-item { min-width: 56px; padding: 4px 5px 3px; }
+    .shop-grid { grid-template-columns: 1fr; }
+    .modal-card { padding: 13px; }
+    .modal-tab { min-width: 72px; font-size: 10.5px; padding: 6px 6px; }
   }
 </style>
 </head>
@@ -520,17 +688,22 @@
         <span>&#9889;</span><span id="powerText">10/50 MW</span>
       </div>
       <!-- Cryo Shards Pill -->
-      <div class="hud-pill stat-pill shards" id="shardPill" title="Cryo Shards — slot into machines to overclock!">
+      <div class="hud-pill stat-pill shards" id="shardPill" title="Cryo Shards — click to inspect an overclockable machine">
         <span>&#128142;</span><span id="shardText">1</span>
+      </div>
+      <!-- FICSIT AWESOME Tickets Pill -->
+      <div class="hud-pill stat-pill tickets" id="ticketPill" title="FICSIT AWESOME Tickets — click to open AWESOME Shop (B)">
+        <span>&#127903;</span><span id="ticketText">0</span>
       </div>
     </div>
 
     <!-- Tier Milestone Pill -->
-    <div class="hud-pill tier-pill" id="tierPill">
+    <div class="hud-pill tier-pill" id="tierPill" title="Click to open Pioneer Goals, Bottlenecks & Tier Roadmap">
       <div class="tier-header">
         <span style="display:flex;align-items:center;gap:6px;min-width:0;">
           <span class="tier-tag" id="tierTag">Tier 1</span>
           <span class="tier-goal-text" id="tierGoalText">Ship Coal Briquettes</span>
+          <span class="tier-chevron">Goals &#9662;</span>
         </span>
         <span class="tier-count" id="tierCount">0 / 12</span>
       </div>
@@ -539,6 +712,7 @@
         <span id="tierRewardText">Unlocks: Drill, Smelter, Mk.2, Geo</span>
         <span class="rank-tag" id="rankText">Snow Shoveler</span>
       </div>
+      <div class="tier-micro-step" id="tierMicroStep"></div>
     </div>
 
     <!-- Top Right Controls -->
@@ -550,7 +724,7 @@
       <button class="action-btn icon-only" id="mapToggleBtn" title="Toggle Minimap (M)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
       </button>
-      <button class="action-btn icon-only" id="guideBtn" title="Recipes & Analytics (G)">
+      <button class="action-btn icon-only" id="guideBtn" title="FICSIT Codex, Goals & Shop (G)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
       </button>
       <button class="action-btn quality-btn hide-sm" id="qualityBtn" title="Toggle Graphics Quality (HD Shadows / Eco FPS)">HD</button>
@@ -579,7 +753,8 @@
       <span id="activeToolLabel">Placing Belt</span>
       <button class="confirm-chip" id="confirmPlaceBtn" style="display:none;">Place &#10003;</button>
       <button class="rotate-chip" id="rotateBtn">Rotate (R)</button>
-      <button class="undo-chip" id="undoBtn" style="display:none;" title="Undo last build or move (Z)">Undo</button>
+      <button class="upgrade-all-chip" id="upgradeAllBeltsBtn" style="display:none;" title="Upgrade every lower-tier belt in the factory"></button>
+      <button class="undo-chip" id="undoBtn" style="display:none;" title="Undo last build, move, or belt upgrade (Z)">Undo</button>
       <button class="cancel-chip" id="cancelBuildBtn">Done</button>
     </div>
     <div class="blueprint-bar" id="blueprintBar">
@@ -604,11 +779,15 @@
 <div class="contract-card" id="contractCard">
   <div class="contract-head">
     <span class="contract-title">&#128230; Express Order <span class="contract-streak" id="contractStreak">&#128293; 0</span></span>
-    <button class="contract-toggle" id="contractToggle" title="Collapse/Expand">&minus;</button>
+    <span class="contract-head-btns">
+      <button class="contract-icon-btn" id="contractRecipeBtn" title="View Recipe Tree in Codex">?</button>
+      <button class="contract-icon-btn" id="contractRerollBtn" title="Reroll Express Order ($15)">&#8635;</button>
+      <button class="contract-toggle" id="contractToggle" title="Collapse/Expand">&minus;</button>
+    </span>
   </div>
   <div class="contract-body">
     <div class="contract-desc">
-      <span id="contractGoalText">Ship 8 Coal</span>
+      <span class="contract-goal-wrap"><span class="swatch" id="contractSwatch" style="background:#1e2745;"></span><span id="contractGoalText">Ship 8 Coal</span></span>
       <span class="contract-timer" id="contractTimer">90s</span>
     </div>
     <div class="contract-bar"><div class="contract-fill" id="contractFill" style="width:0%"></div></div>
@@ -661,6 +840,7 @@
   </div>
   <div class="insp-btns">
     <button class="insp-btn upgrade" id="inspUpgradeBtn">Upgrade $140</button>
+    <button class="insp-btn up-line" id="inspUpLineBtn" style="display:none;" title="Upgrade entire connected belt line"></button>
     <button class="insp-btn connect" id="inspConnectBtn" title="Connect with Auto-Blueprint Belt (C)">Connect</button>
     <button class="insp-btn move" id="inspMoveBtn" title="Move / Swap Building (F)">Move</button>
     <button class="insp-btn copy" id="inspCopyBtn" title="Copy / Eyedropper (Q)">Copy</button>
@@ -669,73 +849,72 @@
   </div>
 </div>
 
-<!-- Recipes & Analytics Modal -->
+<!-- FICSIT Codex & Hub Modal (4 Tabs) -->
 <div class="modal-backdrop" id="guideModal">
   <div class="modal-card">
     <div class="modal-head">
-      <div class="modal-title">FrostForge v2 Codex</div>
+      <div class="modal-title">FrostForge Codex <span class="ficsit-tag">FICSIT Hub</span></div>
       <button class="insp-close" id="guideClose">&times;</button>
     </div>
     <div class="modal-tabs">
-      <button class="modal-tab active" data-mtab="recipes">Recipes &amp; Controls</button>
-      <button class="modal-tab" data-mtab="stats">Live Analytics</button>
+      <button class="modal-tab active" data-mtab="recipes">Recipes</button>
+      <button class="modal-tab" data-mtab="goals">Goals</button>
+      <button class="modal-tab" data-mtab="shop">AWESOME Shop</button>
+      <button class="modal-tab" data-mtab="stats">Analytics</button>
     </div>
     <div id="modalRecipesPane">
-      <div class="recipe-list">
-        <div class="recipe-row">
-          <div class="recipe-chain"><span style="color:#ffd070;">Logger</span> (Timber) &rarr; <span class="swatch" style="background:#eb7b25;"></span> Log</div>
-          <span class="recipe-val">$4</span>
+      <div class="codex-toolbar">
+        <div class="filter-pills" id="recipeFilters">
+          <button class="filter-pill active" data-rfilter="all">All</button>
+          <button class="filter-pill" data-rfilter="unlocked">Unlocked</button>
+          <button class="filter-pill" data-rfilter="raw">Raw</button>
+          <button class="filter-pill" data-rfilter="refined">Refined</button>
+          <button class="filter-pill" data-rfilter="endgame">Endgame</button>
         </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#eb7b25;"></span> Log &rarr; <span style="color:#7fd4ff;">Kiln</span> &rarr; <span class="swatch" style="background:#263056;"></span> Coal (also fuels Coal Gen!)</div>
-          <span class="recipe-val">$12</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span style="color:#a4d4ff;">Ore Drill</span> (Vein &middot; Pure=2&times;) &rarr; <span class="swatch" style="background:#6d96bd;"></span> Iron / <span class="swatch" style="background:#e07b42;"></span> Copper / <span class="swatch" style="background:#b97aff;"></span> Quartz</div>
-          <span class="recipe-val">$10&ndash;$24</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#6d96bd;"></span> Iron + <span class="swatch" style="background:#263056;"></span> Coal &rarr; <span style="color:#ffb366;">Smelter</span> &rarr; <span class="swatch" style="background:#d4e7f7;"></span> Steel Ingot</div>
-          <span class="recipe-val">$42</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#e07b42;"></span> Copper &rarr; <span style="color:#ffb366;">Smelter</span> &rarr; <span class="swatch" style="background:#f28f4b;"></span> Copper Ingot</div>
-          <span class="recipe-val">$32</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#f28f4b;"></span> Cu Ingot &rarr; <span style="color:#6ceaff;">Refiner</span> &rarr; <span class="swatch" style="background:#ffaa52;"></span> Coil &nbsp;|&nbsp; <span class="swatch" style="background:#b97aff;"></span> Quartz &rarr; <span class="swatch" style="background:#90f0ff;"></span> Cryo Lens</div>
-          <span class="recipe-val">$64 / $78</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#d4e7f7;"></span> Steel + <span class="swatch" style="background:#ffaa52;"></span> Coil &rarr; <span style="color:#5ce6ff;">Assembler</span> &rarr; <span class="swatch" style="background:#f5a623;"></span> Frost Turbine</div>
-          <span class="recipe-val">$185</span>
-        </div>
-        <div class="recipe-row">
-          <div class="recipe-chain"><span class="swatch" style="background:#f5a623;"></span> Turbine + <span class="swatch" style="background:#90f0ff;"></span> Lens &rarr; <span style="color:#d69eff;">Cryo Forge</span> &rarr; <span class="swatch" style="background:#47f0ff;"></span> Cryo Core</div>
-          <span class="recipe-val">$480</span>
-        </div>
+        <input class="codex-search" id="recipeSearch" type="text" placeholder="Search item or machine..." autocomplete="off" />
       </div>
-      <div class="controls-grid">
-        <div class="control-item"><span class="kbd">Drag Belt</span> Auto-curves &amp; upgrades</div>
-        <div class="control-item"><span class="kbd">F</span> / <span class="kbd">Move</span> Relocate or swap buildings free</div>
-        <div class="control-item"><span class="kbd">Q</span> Eyedropper copy tool</div>
-        <div class="control-item"><span class="kbd">R</span> Rotate machine / belt</div>
-        <div class="control-item"><span class="kbd">Right-Drag</span> Free 3D Orbit &amp; Tilt</div>
-        <div class="control-item"><span class="kbd">E</span>/<span class="kbd">,</span>/<span class="kbd">.</span> Spin &middot; <span class="kbd">[</span>/<span class="kbd">]</span> Tilt</div>
-        <div class="control-item"><span class="kbd">Z</span> Undo last place / move (100%)</div>
-        <div class="control-item"><span class="kbd">WASD</span> Move lead worker</div>
-        <div class="control-item"><span class="kbd">Click &#128142;</span> Collect Cryo Slug</div>
-        <div class="control-item"><span class="kbd">M</span> Toggle Minimap</div>
-        <div class="control-item"><span class="kbd">Click Ice</span> Unlock new sector</div>
-        <div class="control-item"><span class="kbd">Esc</span> / <span class="kbd">Right-Click</span> Cancel</div>
-        <div class="control-item"><span class="kbd">Click &#9889;</span> Find starved generator</div>
-      </div>
-      <button class="reset-save-btn" id="resetSaveBtn">Reset Factory &amp; Clear Auto-Save</button>
+      <div class="recipe-list" id="recipeCardsList"></div>
+      <details class="controls-details">
+        <summary>&#9656; Controls &amp; Keyboard Shortcuts</summary>
+        <div class="controls-grid">
+          <div class="control-item"><span class="kbd">Click A &rarr; B</span> Auto-blueprint belt</div>
+          <div class="control-item"><span class="kbd">C</span> Connect from selected</div>
+          <div class="control-item"><span class="kbd">R</span> Rotate / Flip Curve</div>
+          <div class="control-item"><span class="kbd">Shift+Click</span> Upgrade belt line</div>
+          <div class="control-item"><span class="kbd">F</span> / <span class="kbd">Move</span> Relocate or reshape belt</div>
+          <div class="control-item"><span class="kbd">Q</span> Eyedropper copy tool</div>
+          <div class="control-item"><span class="kbd">B</span> Open AWESOME Shop</div>
+          <div class="control-item"><span class="kbd">G</span> Open Codex &amp; Goals</div>
+          <div class="control-item"><span class="kbd">Right-Drag</span> Free 3D Orbit &amp; Tilt</div>
+          <div class="control-item"><span class="kbd">E</span>/<span class="kbd">,</span>/<span class="kbd">.</span> Spin &middot; <span class="kbd">[</span>/<span class="kbd">]</span> Tilt</div>
+          <div class="control-item"><span class="kbd">Ctrl+Z</span> / <span class="kbd">Z</span> Atomic Undo</div>
+          <div class="control-item"><span class="kbd">WASD</span> Move lead worker</div>
+          <div class="control-item"><span class="kbd">Click &#128142;</span> Collect Cryo Slug</div>
+          <div class="control-item"><span class="kbd">M</span> Toggle Minimap</div>
+          <div class="control-item"><span class="kbd">Click Ice</span> Unlock sector</div>
+          <div class="control-item"><span class="kbd">Esc</span> / <span class="kbd">Right-Click</span> Cancel</div>
+          <div class="control-item"><span class="kbd">Click &#9889;</span> Find starved gen</div>
+        </div>
+      </details>
+    </div>
+    <div id="modalGoalsPane" style="display:none;">
+      <div class="goal-section-title"><span>Factory Health &amp; Bottleneck Scanner</span></div>
+      <div class="recipe-list" id="goalsHealthBox"></div>
+      <div class="goal-section-title"><span>Pioneer Onboarding Steps</span><span id="goalsPioneerCount">0/8</span></div>
+      <div class="recipe-list" id="goalsPioneerList"></div>
+      <div class="goal-section-title"><span>Tier Milestone Roadmap &amp; Sectors</span></div>
+      <div class="recipe-list" id="goalsTierList"></div>
+    </div>
+    <div id="modalShopPane" style="display:none;">
+      <div id="shopHeroBox"></div>
+      <div class="shop-grid" id="shopCardsGrid"></div>
     </div>
     <div id="modalStatsPane" style="display:none;">
       <div class="stats-grid" id="statsSummaryGrid"></div>
+      <div id="statsQuickActions" style="margin-bottom:12px;"></div>
       <div style="font-size:11px;font-weight:900;color:#b5cbe4;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.5px;">Shipped &amp; Throughput (Last 60s)</div>
       <div class="recipe-list" id="statsItemsList"></div>
+      <button class="reset-save-btn" id="resetSaveBtn">Reset Factory &amp; Clear Auto-Save</button>
     </div>
   </div>
 </div>
@@ -889,14 +1068,70 @@
       upgradeCosts: [450, 900],
       desc: 'Place on steaming Thermal Vent for infinite +130/210/310 MW!'
     },
+    smartsplitter: {
+      id: 'smartsplitter', tab: 'logistics', name: 'Smart Splitter', short: 'Smart', cost: 95, tier: 2, key: '8',
+      rotatable: true,
+      desc: 'Filter Front output to 1 item; routes all other items Left & Right.'
+    },
+    sink: {
+      id: 'sink', tab: 'logistics', name: 'AWESOME Sink', short: 'Sink', cost: 140, tier: 2, key: '9',
+      rotatable: false, power: 8,
+      desc: 'Shreds surplus into AWESOME Tickets + 70% instant cash. Never clogs!'
+    },
+    beacon: {
+      id: 'beacon', tab: 'production', name: 'Boost Pylon', short: 'Pylon', cost: 320, tier: 3, key: '8',
+      rotatable: false, power: 15, boostMult: [1.25, 1.4, 1.6], boostRadius: 2,
+      upgradeCosts: [450, 900],
+      desc: 'Boosts all machines in a 5×5 zone by +25%/+40%/+60% speed.'
+    },
+    battery: {
+      id: 'battery', tab: 'power', name: 'Power Battery', short: 'Battery', cost: 110, tier: 1, key: '3',
+      rotatable: false, powerOut: [60, 95, 140], batteryCap: [100, 180, 300],
+      upgradeCosts: [170, 360],
+      desc: 'Stores surplus MW and auto-discharges up to +60/95/140 MW to prevent brownouts.'
+    },
+    solar: {
+      id: 'solar', tab: 'power', name: 'Solar Array', short: 'Solar', cost: 260, tier: 3, key: '4',
+      rotatable: false, powerGen: [45, 75, 115],
+      upgradeCosts: [340, 720],
+      desc: 'Zero-fuel alpine solar wings generating steady +45/75/115 MW anywhere.'
+    },
   };
 
   const TIERS = [
-    { level: 1, item: 'coal',     target: 12, label: 'Ship Coal Briquettes', rewardText: 'Unlocks: Drill, Smelter, Mk.2, Geo', bonusCash: 180, bonusShards: 1, truckCap: 10 },
-    { level: 2, item: 'ingot',    target: 12, label: 'Ship Steel Ingots',    rewardText: 'Unlocks: Refiner, Assembler, Merge', bonusCash: 380, bonusShards: 1, truckCap: 16 },
-    { level: 3, item: 'turbine',  target: 10, label: 'Ship Frost Turbines',  rewardText: 'Unlocks: Cryo Forge & Mk.3 Belt',    bonusCash: 750, bonusShards: 2, truckCap: 22 },
-    { level: 4, item: 'cryocore', target: 10, label: 'Ship Cryo Cores',      rewardText: 'Goal: FrostForge Tycoon Mastery!',   bonusCash: 2000, bonusShards: 3, truckCap: 28 },
-    { level: 5, item: 'cryocore', target: 999999, label: 'Megafactory Freeplay', rewardText: 'All tech unlocked — keep scaling!', bonusCash: 0, bonusShards: 0, truckCap: 34 },
+    { level: 1, item: 'coal',     target: 12, label: 'Ship Coal Briquettes', rewardText: 'Unlocks: Drill, Smelter, Smart Split, Sink, Mk.2, Geo', bonusCash: 180, bonusShards: 1, truckCap: 10 },
+    { level: 2, item: 'ingot',    target: 12, label: 'Ship Steel Ingots',    rewardText: 'Unlocks: Refiner, Assembler, Merge, Solar, Pylon',      bonusCash: 380, bonusShards: 1, truckCap: 16 },
+    { level: 3, item: 'turbine',  target: 10, label: 'Ship Frost Turbines',  rewardText: 'Unlocks: Cryo Forge & Mk.3 Frost Belt',                 bonusCash: 750, bonusShards: 2, truckCap: 22 },
+    { level: 4, item: 'cryocore', target: 10, label: 'Ship Cryo Cores',      rewardText: 'Goal: FrostForge Tycoon Mastery!',                      bonusCash: 2000, bonusShards: 3, truckCap: 28 },
+    { level: 5, item: 'cryocore', target: 999999, label: 'Megafactory Freeplay', rewardText: 'All tech unlocked — keep scaling!',                 bonusCash: 0, bonusShards: 0, truckCap: 34 },
+  ];
+
+  const SHOP_UPGRADES = [
+    { id: 'beltSpeed',    name: 'Belt Grease',      maxLv: 3, cost: 1, desc: '+20% Conveyor Belt Speed per level.' },
+    { id: 'machineSpeed', name: 'Precision Drive',  maxLv: 3, cost: 1, desc: '+15% All Machine Speed per level.' },
+    { id: 'truckCap',     name: 'Turbo Haulers',    maxLv: 3, cost: 1, desc: '+4 Rover Cargo Capacity & faster loading.' },
+    { id: 'hubPower',     name: 'HUB Capacitor',    maxLv: 3, cost: 2, desc: '+40 MW Permanent Base HUB Power.' },
+    { id: 'flowKeep',     name: 'Flow Stabilizer',  maxLv: 2, cost: 2, desc: '+0.25× Max Flow Mult & 3× slower decay.' },
+    { id: 'buyShards',    name: 'Shard Pack',       repeatable: true, cost: 1, desc: 'Instant +2 Cryo Shards for overclocking.' },
+  ];
+
+  const PIONEER_STEPS = [
+    { id: 'collect_slug',   label: 'Collect a glowing Cryo Slug', rewardCash: 90,
+      check: () => state.slugs.some(s => s.collected) },
+    { id: 'blueprint_belt', label: 'Auto-connect 2 buildings with a Blueprint Belt', rewardCash: 100,
+      check: () => !!state.statsFlags?.usedBlueprint },
+    { id: 'power_build',    label: 'Build a Coal Generator or Power Battery', rewardCash: 120, rewardShards: 1,
+      check: () => hasAnyBuilding(['coalgen', 'battery']) },
+    { id: 'overclock_any',  label: 'Overclock any machine with a Cryo Shard', rewardCash: 140,
+      check: () => hasAnyBuildingPred(b => (b.shards || 0) > 0) },
+    { id: 'unlock_sector',  label: 'Shatter an ice barrier to unlock a Sector', rewardCash: 180,
+      check: () => state.unlockedSectors.filter(Boolean).length >= 2 },
+    { id: 'build_sink',     label: 'Build an AWESOME Sink (Tier 2) for Tickets', rewardCash: 200, rewardTickets: 1,
+      check: () => hasAnyBuilding(['sink']) },
+    { id: 'upgrade_belt',   label: 'Upgrade a belt to Mk.2 or Mk.3', rewardCash: 200,
+      check: () => hasAnyBuilding(['belt2', 'belt3']) },
+    { id: 'spend_ticket',   label: 'Redeem an upgrade in the AWESOME Shop', rewardCash: 300, rewardShards: 1,
+      check: () => !!state.statsFlags?.spentTicket || Object.values(state.shop || {}).some(v => v > 0) },
   ];
 
   const RANKS = [
@@ -1060,6 +1295,22 @@
     // Legacy aliases (updated by 3D camera)
     camX: 0, camY: 0, zoom: 1.0, targetZoom: 1.0,
 
+    // AWESOME Shop, Pioneer Goals & Battery state
+    tickets: 0,
+    ticketsEarnedTotal: 0,
+    sinkPoints: 0,
+    sinkTotal: 0,
+    shop: { beltSpeed: 0, machineSpeed: 0, truckCap: 0, hubPower: 0, flowKeep: 0 },
+    pioneerDone: {},
+    statsFlags: { usedBlueprint: false },
+    recipeFilter: 'all',
+    recipeSearch: '',
+    expandedRecipeItem: null,
+    pioneerCheckTimer: 0,
+    batteryStoredTotal: 0,
+    batteryCapTotal: 0,
+    batteryDischargeMW: 0,
+
     // Input
     keys: {},
     manualTimer: 0,
@@ -1111,11 +1362,55 @@
     return !!state.unlockedSectors[s.id];
   }
   function currentTier() { return TIERS[Math.min(state.tierIdx, TIERS.length - 1)]; }
-  function truckCapacity() { return currentTier().truckCap; }
+  function truckCapacity() { return currentTier().truckCap + ((state.shop?.truckCap || 0) * 4); }
   function currentRank() {
     let best = RANKS[0].name;
     for (const rk of RANKS) if (state.totalEarned >= rk.cash) best = rk.name;
     return best;
+  }
+  function hasAnyBuilding(types) {
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (b && types.includes(b.type)) return true;
+    }
+    return false;
+  }
+  function hasAnyBuildingPred(pred) {
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (b && pred(b)) return true;
+    }
+    return false;
+  }
+  function nextTicketCost() {
+    return 180 + (state.ticketsEarnedTotal || 0) * 140;
+  }
+  function checkPioneerSteps() {
+    let changed = false;
+    for (const step of PIONEER_STEPS) {
+      if (state.pioneerDone[step.id]) continue;
+      if (step.check()) {
+        state.pioneerDone[step.id] = true;
+        changed = true;
+        if (step.rewardCash) {
+          state.cash += step.rewardCash;
+          state.totalEarned += step.rewardCash;
+          state.incomeLog.push({ t: state.time, amount: step.rewardCash });
+        }
+        if (step.rewardShards) state.shards += step.rewardShards;
+        if (step.rewardTickets) {
+          state.tickets += step.rewardTickets;
+          state.ticketsEarnedTotal += step.rewardTickets;
+        }
+        const parts = [];
+        if (step.rewardCash) parts.push(`+$${step.rewardCash}`);
+        if (step.rewardShards) parts.push(`+${step.rewardShards} Shard`);
+        if (step.rewardTickets) parts.push(`+${step.rewardTickets} Ticket`);
+        SFX.upgrade();
+        addToast(`Goal Complete: ${step.label} (${parts.join(' · ')})`, true);
+      }
+    }
+    if (changed) saveGame();
   }
 
   // True 3D World Coordinates (X = col, Y = height, Z = row)
@@ -1231,6 +1526,11 @@
       statusLed: 'ok', // 'ok', 'warn', 'block'
       statusMissing: null,
       beltOffset: 0,
+      filterItem: '',
+      sinkBuf: [],
+      sinkProgress: 0,
+      batteryCharge: type === 'battery' ? 25 : 0,
+      beaconBoost: 1.0,
     };
     if (def.inputs) for (const k of Object.keys(def.inputs)) b.inputs[k] = 0;
     if (def.recipes) {
@@ -1243,7 +1543,9 @@
     const lv = b.level === 1 ? 1.0 : b.level === 2 ? 1.6 : 2.4;
     const oc = 1 + (b.shards || 0) * 0.5;
     const surge = state.surgeTimer > 0 ? 2.0 : 1.0;
-    return lv * oc * surge;
+    const shopMult = 1 + (state.shop?.machineSpeed || 0) * 0.15;
+    const beacon = b.beaconBoost || 1.0;
+    return lv * oc * surge * shopMult * beacon;
   }
 
   function machinePowerDraw(b) {
@@ -1323,7 +1625,7 @@
     if (!def) return [];
     const d = dir & 3;
     if (def.isBelt) return [d];
-    if (type === 'splitter') return [d, (d + 1) & 3, (d + 3) & 3];
+    if (type === 'splitter' || type === 'smartsplitter') return [d, (d + 1) & 3, (d + 3) & 3];
     if (type === 'merger' || type === 'storage' || def.output || def.recipes) return [d];
     return [];
   }
@@ -1333,8 +1635,8 @@
     if (!def) return [];
     const d = dir & 3;
     if (def.isBelt) return [OPP[d], (d + 1) & 3, (d + 3) & 3];
-    if (type === 'splitter') return [(d + 2) & 3];
-    if (type === 'hopper' || type === 'coalgen') return [0, 1, 2, 3];
+    if (type === 'splitter' || type === 'smartsplitter') return [(d + 2) & 3];
+    if (type === 'hopper' || type === 'coalgen' || type === 'sink') return [0, 1, 2, 3];
     if (type === 'merger' || type === 'storage' || def.inputs || def.recipes) return [(d + 2) & 3, (d + 1) & 3, (d + 3) & 3];
     return [];
   }
@@ -1716,7 +2018,7 @@
       if (b.lockedRecipeIdx >= 0 && def.recipes[b.lockedRecipeIdx]) return [def.recipes[b.lockedRecipeIdx].output];
       return def.recipes.map(r => r.output);
     }
-    if (def.isBelt || b.type === 'storage' || b.type === 'splitter' || b.type === 'merger') return null; // wildcard
+    if (def.isBelt || b.type === 'storage' || b.type === 'splitter' || b.type === 'smartsplitter' || b.type === 'merger') return null; // wildcard
     return [];
   }
 
@@ -1728,7 +2030,7 @@
     const srcDef = BUILDINGS[srcB.type], dstDef = BUILDINGS[dstB.type];
     const srcItems = getBuildingOutputItems(srcB);
     if (srcItems && srcItems.length === 0) return 0;
-    const dstWildcard = dstDef.isBelt || dstB.type === 'hopper' || dstB.type === 'storage' || dstB.type === 'splitter' || dstB.type === 'merger';
+    const dstWildcard = dstDef.isBelt || dstB.type === 'hopper' || dstB.type === 'sink' || dstB.type === 'storage' || dstB.type === 'splitter' || dstB.type === 'smartsplitter' || dstB.type === 'merger';
     if (dstWildcard) return srcItems ? 2 : 1;
     if (dstB.type === 'coalgen') {
       if (srcItems === null) return 1;
@@ -2003,6 +2305,9 @@
       rotatedSrc: plan.rotateSrc ? { building: plan.rotateSrc.building, prevDir: plan.rotateSrc.prevDir } : null,
       focusCol: targetCol, focusRow: targetRow
     });
+    if (!state.statsFlags) state.statsFlags = {};
+    state.statsFlags.usedBlueprint = true;
+    checkPioneerSteps();
     const wp = gridToWorld(targetCol + 0.5, targetRow + 0.5, 24);
     state.popups.push({
       x: wp.x, y: wp.y, z: wp.z,
@@ -2020,7 +2325,7 @@
   function startBeltBlueprintFrom(col, row) {
     const tile = getTile(col, row);
     const b = tile?.building;
-    if (!b || b.type === 'geothermal') return false;
+    if (!b || b.type === 'geothermal' || b.type === 'battery' || b.type === 'solar' || b.type === 'beacon') return false;
     const beltTool = BUILDINGS[state.tool]?.isBelt ? state.tool : 'belt1';
     state.dockTab = 'logistics';
     document.querySelectorAll('.dock-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'logistics'));
@@ -2634,6 +2939,28 @@
       }
       SFX.del();
       saveGame();
+    } else if (entry.kind === 'beltUpgradeBatch') {
+      let refunded = 0;
+      for (const it of (entry.items || [])) {
+        const tile = getTile(it.col, it.row);
+        const cur = tile?.building;
+        if (cur && (cur === it.ref || cur.type === it.newType)) {
+          const restored = createBuilding(it.prevType, it.col, it.row, cur.dir);
+          restored.beltItems = cur.beltItems || [];
+          restored.beltOffset = cur.beltOffset || 0;
+          restored.justPlaced = 0.85;
+          tile.building = restored;
+          refunded += it.cost;
+        }
+      }
+      state.cash += refunded;
+      if (refunded > 0) {
+        const wp = gridToWorld((entry.focusCol ?? 10) + 0.5, (entry.focusRow ?? 10) + 0.5, 24);
+        state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `Undo +$${refunded}`, color: '#ffe099', life: 1.25 });
+      }
+      updateInspector();
+      SFX.del();
+      saveGame();
     } else if (entry.kind === 'move') {
       const srcTile = getTile(entry.srcCol, entry.srcRow);
       const dstTile = getTile(entry.dstCol, entry.dstRow);
@@ -2790,6 +3117,8 @@
     const pbtn = document.getElementById('confirmPlaceBtn');
     const ubtn = document.getElementById('undoBtn');
     const cbtn = document.getElementById('cancelBuildBtn');
+    const uabtn = document.getElementById('upgradeAllBeltsBtn');
+    if (uabtn) uabtn.style.display = 'none';
     if (ubtn) ubtn.style.display = state.undoStack.length > 0 ? '' : 'none';
     if (state.tool === 'select') {
       bar.classList.remove('show');
@@ -2834,9 +3163,19 @@
         rbtn.style.display = '';
         cbtn.textContent = 'Cancel';
       } else {
-        lbl.textContent = `Blueprint ${def.name} — Click 2 buildings or drag (Auto dir)`;
+        lbl.textContent = def.beltRank > 1
+          ? `${def.name} — Drag / Shift+Click line to upgrade`
+          : `Blueprint ${def.name} — Click 2 buildings or drag (Auto dir)`;
         rbtn.style.display = 'none';
         cbtn.textContent = 'Done';
+        if (uabtn && def.beltRank > 1) {
+          const allUp = getAllUpgradableBelts(state.tool);
+          if (allUp.belts.length > 0) {
+            uabtn.style.display = '';
+            uabtn.textContent = `Upgrade All (${allUp.belts.length} · $${allUp.totalCost})`;
+            uabtn.disabled = state.cash < allUp.totalCost;
+          }
+        }
       }
       return;
     }
@@ -3135,6 +3474,88 @@
     return true;
   }
 
+  function getNextBeltType(type) {
+    if (type === 'belt1') return 'belt2';
+    if (type === 'belt2') return 'belt3';
+    return null;
+  }
+
+  function getBeltUpgradeChain(beltB, targetType) {
+    const tDef = BUILDINGS[targetType];
+    if (!beltB || !BUILDINGS[beltB.type]?.isBelt || !tDef?.isBelt) return { belts: [], totalCost: 0 };
+    const tRank = tDef.beltRank || 1;
+    const raw = collectBeltChainForBelt(beltB).belts || [];
+    const belts = raw.filter(ob => ob && BUILDINGS[ob.type].isBelt && (BUILDINGS[ob.type].beltRank || 1) < tRank);
+    let totalCost = 0;
+    for (const ob of belts) totalCost += Math.max(0, tDef.cost - BUILDINGS[ob.type].cost);
+    return { belts, totalCost };
+  }
+
+  function getAllUpgradableBelts(targetType) {
+    const tDef = BUILDINGS[targetType];
+    if (!tDef?.isBelt) return { belts: [], totalCost: 0 };
+    const tRank = tDef.beltRank || 1;
+    const belts = [];
+    let totalCost = 0;
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (b && BUILDINGS[b.type].isBelt && (BUILDINGS[b.type].beltRank || 1) < tRank) {
+        belts.push(b);
+        totalCost += Math.max(0, tDef.cost - BUILDINGS[b.type].cost);
+      }
+    }
+    return { belts, totalCost };
+  }
+
+  function upgradeBeltList(belts, targetType, label = '') {
+    const tDef = BUILDINGS[targetType];
+    if (!tDef?.isBelt || !belts || belts.length === 0) return false;
+    if (tDef.tier > currentTier().level) {
+      SFX.err();
+      addToast(`${tDef.name} unlocks at Tier ${tDef.tier}`);
+      return false;
+    }
+    const items = [];
+    let totalCost = 0;
+    for (const ob of belts) {
+      const cur = ob ? getTile(ob.col, ob.row)?.building : null;
+      if (!cur || !BUILDINGS[cur.type].isBelt || (BUILDINGS[cur.type].beltRank || 1) >= (tDef.beltRank || 1)) continue;
+      const cost = Math.max(0, tDef.cost - BUILDINGS[cur.type].cost);
+      totalCost += cost;
+      items.push({ cur, cost });
+    }
+    if (items.length === 0) return false;
+    if (state.cash < totalCost) {
+      SFX.err();
+      addToast(`Need $${totalCost} to upgrade ${items.length} belt${items.length > 1 ? 's' : ''}`);
+      return false;
+    }
+    state.cash -= totalCost;
+    const undoItems = [];
+    for (const entry of items) {
+      const old = entry.cur;
+      const tile = getTile(old.col, old.row);
+      const nb = createBuilding(targetType, old.col, old.row, old.dir);
+      nb.beltItems = old.beltItems || [];
+      nb.beltOffset = old.beltOffset || 0;
+      nb.justPlaced = 1.0;
+      tile.building = nb;
+      undoItems.push({ col: old.col, row: old.row, prevType: old.type, newType: targetType, cost: entry.cost, ref: nb });
+      spawnBurst(old.col + 0.5, old.row + 0.5, 10, tDef.beltRank === 3 ? '#47f0ff' : '#ffd266', 4);
+    }
+    const mid = undoItems[Math.floor(undoItems.length / 2)];
+    recordUndo({ kind: 'beltUpgradeBatch', items: undoItems, focusCol: mid.col, focusRow: mid.row });
+    const wp = gridToWorld(mid.col + 0.5, mid.row + 0.5, 28);
+    state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: `${undoItems.length}× ${tDef.short}! -$${totalCost}`, color: '#ffd95e', life: 1.35 });
+    SFX.upgrade();
+    addToast(label || `Upgraded ${undoItems.length} belt${undoItems.length > 1 ? 's' : ''} → ${tDef.short} (-$${totalCost})`);
+    checkPioneerSteps();
+    updateInspector();
+    updateRotateBar();
+    saveGame();
+    return true;
+  }
+
   function overclockBuilding(b) {
     const def = BUILDINGS[b.type];
     if (!def.power || b.shards >= 3) return false;
@@ -3254,13 +3675,14 @@
   // =========================================================================
   // EXPRESS CONTRACTS (Hooked Variable Reward Loop)
   // =========================================================================
-  function spawnContract() {
+  function spawnContract(excludeItem = null) {
     const tierLv = currentTier().level;
     const pool = ['coal'];
     if (tierLv >= 2) pool.push('ore', 'ingot');
     if (tierLv >= 3 && state.unlockedSectors[2]) pool.push('copperIngot', 'coil', 'turbine');
     if (tierLv >= 4 && state.unlockedSectors[3]) pool.push('lens', 'cryocore');
-    const item = pool[Math.floor(Math.random() * pool.length)];
+    const filtered = (excludeItem && pool.length > 1) ? pool.filter(it => it !== excludeItem) : pool;
+    const item = filtered[Math.floor(Math.random() * filtered.length)];
     const qty = item === 'cryocore' ? 3 : item === 'turbine' ? 4 : item === 'coil' || item === 'lens' ? 5 : 8;
     const streakMult = 1 + Math.min(state.contractStreak, 5) * 0.18;
     const rewardCash = Math.round(ITEMS[item].value * qty * 1.45 * streakMult);
@@ -3274,6 +3696,18 @@
     };
   }
 
+  function rerollContract() {
+    const c = state.contract;
+    const cost = 15;
+    if (state.cash < cost) { SFX.err(); addToast(`Need $${cost} to reroll order`); return; }
+    state.cash -= cost;
+    spawnContract(c?.item || null);
+    SFX.belt();
+    addToast(`Rerolled Express Order (-$${cost})`);
+    updateContractUI();
+    saveGame();
+  }
+
   function claimContract() {
     const c = state.contract;
     if (!c || !c.ready) return;
@@ -3283,11 +3717,33 @@
     state.incomeLog.push({ t: state.time, amount: c.rewardCash });
     if (c.rewardShards > 0) state.shards += c.rewardShards;
     if (c.triggersSurge) {
-      state.surgeTimer = 20;
+      state.surgeTimer = Math.max(state.surgeTimer, 20);
       addToast('HYPER-OVERDRIVE! 2× Factory Speed for 20s!', true);
     }
+    // Variable bonus drop (Hooked reward loop)
+    const roll = Math.random();
+    let bonusTxt = '';
+    if (roll < 0.30) {
+      state.shards += 1;
+      bonusTxt = 'Bonus: +1 Shard!';
+    } else if (roll < 0.55) {
+      state.tickets += 1;
+      state.ticketsEarnedTotal += 1;
+      bonusTxt = 'Bonus: +1 Ticket!';
+    } else if (roll < 0.80) {
+      const jp = Math.round(c.rewardCash * 0.45);
+      state.cash += jp;
+      state.totalEarned += jp;
+      state.incomeLog.push({ t: state.time, amount: jp });
+      bonusTxt = `Jackpot: +$${jp}!`;
+    } else {
+      state.surgeTimer = Math.max(state.surgeTimer, 15);
+      bonusTxt = 'Bonus: 15s Speed Surge!';
+    }
     SFX.tier();
-    addToast(`Order Complete! +$${c.rewardCash}${c.rewardShards ? ` · +${c.rewardShards} Shard` : ''}`, true);
+    addToast(`Order Complete! +$${c.rewardCash}${c.rewardShards ? ` · +${c.rewardShards} Shard` : ''} · ${bonusTxt}`, true);
+    const wp = gridToWorld(6.5, 14.5, 42);
+    state.popups.push({ x: wp.x, y: wp.y, z: wp.z, text: bonusTxt, color: '#fde047', life: 1.8 });
     spawnContract();
     updateContractUI();
     saveGame();
@@ -3356,7 +3812,8 @@
     state.shipped[itemType] = (state.shipped[itemType] || 0) + 1;
     state.shipLog.push({ t: state.time, item: itemType });
     state.lastShipTime = state.time;
-    state.flowMult = Math.min(1.5, state.flowMult + 0.025);
+    const maxFlow = 1.5 + (state.shop?.flowKeep || 0) * 0.25;
+    state.flowMult = Math.min(maxFlow, state.flowMult + 0.025);
 
     // Express Contract progress
     if (state.contract && !state.contract.ready && state.contract.item === itemType) {
@@ -3433,7 +3890,7 @@
       if (!nb || !nb.building) continue;
       const nbb = nb.building, ndef = BUILDINGS[nbb.type];
       const feedsUs = (nbb.dir === OPP[d] && (ndef.isBelt || ndef.output || ndef.recipes || nbb.type === 'merger' || nbb.type === 'storage'))
-        || (nbb.type === 'splitter' && OPP[d] !== ((nbb.dir + 2) & 3));
+        || ((nbb.type === 'splitter' || nbb.type === 'smartsplitter') && OPP[d] !== ((nbb.dir + 2) & 3));
       if (feedsUs) {
         if (d === ((b.dir + 2) & 3)) foundStraight = d;
         else foundCurve = d;
@@ -3453,7 +3910,7 @@
       for (const it of target.beltItems) if (it.t < 0.42) return false;
       return true;
     }
-    if (target.type === 'splitter') {
+    if (target.type === 'splitter' || target.type === 'smartsplitter') {
       return fromDir === ((target.dir + 2) & 3) && target.splitBuf.length < 2;
     }
     if (target.type === 'merger') {
@@ -3464,6 +3921,9 @@
     }
     if (target.type === 'hopper') {
       return target.hopperPile.length < 20;
+    }
+    if (target.type === 'sink') {
+      return target.sinkBuf.length < 10;
     }
     if (target.type === 'coalgen') {
       return itemType === 'coal' && target.fuel < 12;
@@ -3479,9 +3939,10 @@
   function pushItemInto(target, itemType, entrySideDir) {
     const def = BUILDINGS[target.type];
     if (def.isBelt) { target.beltItems.push({ type: itemType, t: 0.0, fromDir: entrySideDir }); return true; }
-    if (target.type === 'splitter' || target.type === 'merger') { target.splitBuf.push(itemType); return true; }
+    if (target.type === 'splitter' || target.type === 'smartsplitter' || target.type === 'merger') { target.splitBuf.push(itemType); return true; }
     if (target.type === 'storage') { target.storeItems.push(itemType); return true; }
     if (target.type === 'hopper') { target.hopperPile.push(itemType); return true; }
+    if (target.type === 'sink') { target.sinkBuf.push(itemType); return true; }
     if (target.type === 'coalgen') { target.fuel += 1; return true; }
     if (def.inputs || def.recipes) { target.inputs[itemType] = (target.inputs[itemType] || 0) + 1; return true; }
     return false;
@@ -3530,7 +3991,8 @@
     // Surge & Flow decay
     if (state.surgeTimer > 0) state.surgeTimer = Math.max(0, state.surgeTimer - dt);
     if (state.time - state.lastShipTime > 15 && state.flowMult > 1.0) {
-      state.flowMult = Math.max(1.0, state.flowMult - dt * 0.03);
+      const flowDecay = 0.03 / (1 + (state.shop?.flowKeep || 0) * 2);
+      state.flowMult = Math.max(1.0, state.flowMult - dt * flowDecay);
     }
 
     // Contract timer
@@ -3568,18 +4030,30 @@
       }
     }
 
-    // 1. Power Grid Pass
-    let pCap = 50, pUsed = 0;
+    // 1. Power Grid Pass (HUB Capacitor + Geothermal + Solar + Coal Gen + Batteries + Boost Pylons)
+    let pCap = 50 + (state.shop?.hubPower || 0) * 40, pUsed = 0;
+    const batteries = [];
+    const beacons = [];
     for (let r = 0; r < GRID_H; r++) {
       for (let c = 0; c < GRID_W; c++) {
         const b = state.grid[r][c].building;
         if (!b) continue;
+        b.beaconBoost = 1.0;
         const def = BUILDINGS[b.type];
         if (b.type === 'geothermal') {
           pCap += def.powerGen[b.level - 1];
           b.statusLed = 'ok';
           b.anim += dt * 2.2;
           if (Math.random() < dt * 2.4) spawnSmoke(c + 0.5, r + 0.45, 52, 'rgba(245,252,255,0.75)', 10);
+        } else if (b.type === 'solar') {
+          pCap += def.powerGen[b.level - 1];
+          b.statusLed = 'ok';
+          b.anim += dt * 0.9;
+        } else if (b.type === 'battery') {
+          batteries.push(b);
+        } else if (b.type === 'beacon') {
+          beacons.push(b);
+          pUsed += machinePowerDraw(b);
         } else if (b.type === 'coalgen') {
           if (b.fuel > 0 || b.burnProgress > 0) {
             pCap += def.powerGen[b.level - 1];
@@ -3600,9 +4074,74 @@
         }
       }
     }
+    let batStored = 0, batCapTot = 0, batDischarge = 0;
+    if (batteries.length > 0) {
+      if (pCap >= pUsed) {
+        const surplus = pCap - pUsed;
+        const needCharge = batteries.filter(bt => bt.batteryCharge < BUILDINGS.battery.batteryCap[bt.level - 1]);
+        const perBat = needCharge.length > 0 ? Math.min(28, surplus / needCharge.length) : 0;
+        for (const bt of batteries) {
+          const cap = BUILDINGS.battery.batteryCap[bt.level - 1];
+          if (perBat > 0 && bt.batteryCharge < cap) {
+            bt.batteryCharge = Math.min(cap, bt.batteryCharge + perBat * dt * 0.65);
+          }
+          bt.statusLed = 'ok';
+          batStored += bt.batteryCharge;
+          batCapTot += cap;
+        }
+      } else {
+        let deficit = pUsed - pCap;
+        for (const bt of batteries) {
+          const cap = BUILDINGS.battery.batteryCap[bt.level - 1];
+          const maxOut = BUILDINGS.battery.powerOut[bt.level - 1];
+          if (deficit > 0 && bt.batteryCharge > 0.1) {
+            const draw = Math.min(deficit, maxOut);
+            bt.batteryCharge = Math.max(0, bt.batteryCharge - draw * dt * 0.08);
+            pCap += draw;
+            batDischarge += draw;
+            deficit -= draw;
+            bt.statusLed = 'warn';
+          } else {
+            bt.statusLed = bt.batteryCharge > 0.1 ? 'ok' : 'block';
+          }
+          batStored += bt.batteryCharge;
+          batCapTot += cap;
+        }
+      }
+    }
+    state.batteryStoredTotal = batStored;
+    state.batteryCapTotal = batCapTot;
+    state.batteryDischargeMW = batDischarge;
     state.powerCap = pCap;
     state.powerUsed = pUsed;
     state.powerEff = pUsed <= pCap ? 1.0 : Math.max(0.35, pCap / pUsed);
+
+    // Apply Boost Pylon 5x5 aura
+    if (beacons.length > 0 && state.powerEff > 0.4) {
+      for (const bc of beacons) {
+        const def = BUILDINGS.beacon;
+        const rad = def.boostRadius || 2;
+        const mult = def.boostMult[bc.level - 1];
+        bc.anim += dt * 2.4;
+        bc.statusLed = 'ok';
+        for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad; dc <= rad; dc++) {
+          const t = getTile(bc.col + dc, bc.row + dr);
+          const tb = t?.building;
+          if (!tb || tb === bc) continue;
+          const tdef = BUILDINGS[tb.type];
+          if (tdef.output || tdef.recipes) tb.beaconBoost = Math.max(tb.beaconBoost || 1.0, mult);
+        }
+      }
+    } else {
+      for (const bc of beacons) bc.statusLed = 'warn';
+    }
+
+    // Throttled Pioneer onboarding check
+    state.pioneerCheckTimer = (state.pioneerCheckTimer || 0) + dt;
+    if (state.pioneerCheckTimer >= 0.5) {
+      state.pioneerCheckTimer = 0;
+      checkPioneerSteps();
+    }
 
     // 2. Buildings Simulation
     for (let r = 0; r < GRID_H; r++) {
@@ -3615,7 +4154,8 @@
 
         // Belts
         if (def.isBelt) {
-          const spd = def.speed * (state.surgeTimer > 0 ? 1.5 : 1.0);
+          const beltShopMult = 1 + (state.shop?.beltSpeed || 0) * 0.2;
+          const spd = def.speed * beltShopMult * (state.surgeTimer > 0 ? 1.5 : 1.0);
           b.beltOffset = (b.beltOffset + spd * dt) % 1;
           b.beltItems.sort((a, z) => z.t - a.t);
           for (let i = 0; i < b.beltItems.length; i++) {
@@ -3634,21 +4174,75 @@
           continue;
         }
 
-        // Splitter
-        if (b.type === 'splitter') {
+        // Splitter / Smart Splitter
+        if (b.type === 'splitter' || b.type === 'smartsplitter') {
           if (b.splitBuf.length > 0) {
             const item = b.splitBuf[0];
-            const outDirs = [b.dir, (b.dir + 1) & 3, (b.dir + 3) & 3];
-            for (let k = 0; k < 3; k++) {
-              const d = outDirs[(b.splitIdx + k) % 3];
-              const nb = getNeighbor(c, r, d);
-              if (nb && nb.building && canAcceptItem(nb.building, item, OPP[d])) {
-                pushItemInto(nb.building, item, OPP[d]);
-                b.splitBuf.shift();
-                b.splitIdx = (b.splitIdx + k + 1) % 3;
-                break;
+            if (b.type === 'smartsplitter' && b.filterItem) {
+              if (item === b.filterItem) {
+                const fnb = getNeighbor(c, r, b.dir);
+                if (fnb && fnb.building && canAcceptItem(fnb.building, item, OPP[b.dir])) {
+                  pushItemInto(fnb.building, item, OPP[b.dir]);
+                  b.splitBuf.shift();
+                }
+              } else {
+                const sideDirs = [(b.dir + 3) & 3, (b.dir + 1) & 3];
+                for (let k = 0; k < 2; k++) {
+                  const d = sideDirs[(b.splitIdx + k) % 2];
+                  const nb = getNeighbor(c, r, d);
+                  if (nb && nb.building && canAcceptItem(nb.building, item, OPP[d])) {
+                    pushItemInto(nb.building, item, OPP[d]);
+                    b.splitBuf.shift();
+                    b.splitIdx = (b.splitIdx + k + 1) % 2;
+                    break;
+                  }
+                }
+              }
+            } else {
+              const outDirs = [b.dir, (b.dir + 1) & 3, (b.dir + 3) & 3];
+              for (let k = 0; k < 3; k++) {
+                const d = outDirs[(b.splitIdx + k) % 3];
+                const nb = getNeighbor(c, r, d);
+                if (nb && nb.building && canAcceptItem(nb.building, item, OPP[d])) {
+                  pushItemInto(nb.building, item, OPP[d]);
+                  b.splitBuf.shift();
+                  b.splitIdx = (b.splitIdx + k + 1) % 3;
+                  break;
+                }
               }
             }
+          }
+          continue;
+        }
+
+        // AWESOME Sink
+        if (b.type === 'sink') {
+          if (b.sinkBuf.length > 0 && state.powerEff > 0.35) {
+            b.sinkProgress += dt * 2.8 * state.powerEff * (state.surgeTimer > 0 ? 1.6 : 1.0);
+            b.anim += dt * 5.0;
+            b.statusLed = 'ok';
+            if (b.sinkProgress >= 1.0) {
+              const item = b.sinkBuf.shift();
+              b.sinkProgress = 0;
+              const val = ITEMS[item]?.value || 4;
+              const pts = Math.max(12, Math.round(val * 4));
+              state.sinkPoints += pts;
+              state.sinkTotal += pts;
+              const w = gridToWorld(c + 0.5, r + 0.5, 28);
+              addIncome(Math.round(val * 0.7), w.x, w.y, false, w.z);
+              spawnBurst(c + 0.5, r + 0.5, 22, '#38e8ff', 4);
+              while (state.sinkPoints >= nextTicketCost()) {
+                state.sinkPoints -= nextTicketCost();
+                state.tickets++;
+                state.ticketsEarnedTotal++;
+                SFX.tier();
+                spawnBurst(c + 0.5, r + 0.5, 36, '#fde047', 16);
+                state.popups.push({ x: w.x, y: w.y + 0.3, z: w.z, text: '+1 Ticket!', color: '#fde047', life: 1.7 });
+                addToast('FICSIT Ticket Earned! Open AWESOME Shop (B)!', true);
+              }
+            }
+          } else {
+            b.statusLed = state.powerEff > 0.35 ? 'ok' : 'warn';
           }
           continue;
         }
@@ -3772,7 +4366,7 @@
             tr.cargo.push(item);
             tr.cargoValue += ITEMS[item].value;
             recordShipped(item);
-            tr.loadCooldown = 0.22 / (1 + (h.level - 1) * 0.6);
+            tr.loadCooldown = 0.22 / (1 + (h.level - 1) * 0.6 + (state.shop?.truckCap || 0) * 0.25);
             tr.waitTimer = 0;
             loadedOne = true;
             spawnBurst(tr.col, tr.row - 0.1, 22, ITEMS[item].hi, 3);
@@ -4056,11 +4650,15 @@
           t: b.type, c, r, d: b.dir, l: b.level, s: b.shards || 0,
           i: b.inputs, p: b.progress, f: b.fuel,
           bi: b.beltItems, hp: b.hopperPile, si: b.storeItems,
-          sb: b.splitBuf, op: b.outPile, lr: b.lockedRecipeIdx ?? -1
+          sb: b.splitBuf, op: b.outPile, lr: b.lockedRecipeIdx ?? -1,
+          flt: b.filterItem || '', bat: b.batteryCharge || 0, skb: b.sinkBuf || []
         });
       }
       const data = {
         v: 2, cash: state.cash, earned: state.totalEarned, shards: state.shards,
+        tickets: state.tickets, ticketsEarnedTotal: state.ticketsEarnedTotal,
+        sinkPoints: state.sinkPoints, sinkTotal: state.sinkTotal,
+        shop: state.shop, pioneerDone: state.pioneerDone, statsFlags: state.statsFlags,
         tierIdx: state.tierIdx, shipped: state.shipped, produced: state.produced,
         unlocked: state.unlockedSectors,
         slugs: state.slugs.map(s => s.collected),
@@ -4085,6 +4683,13 @@
       state.displayCash = state.cash;
       state.totalEarned = Number(d.earned) || state.cash;
       state.shards = Number(d.shards) || 0;
+      state.tickets = Number(d.tickets) || 0;
+      state.ticketsEarnedTotal = Number(d.ticketsEarnedTotal) || 0;
+      state.sinkPoints = Number(d.sinkPoints) || 0;
+      state.sinkTotal = Number(d.sinkTotal) || 0;
+      state.shop = Object.assign({ beltSpeed: 0, machineSpeed: 0, truckCap: 0, hubPower: 0, flowKeep: 0 }, d.shop || {});
+      state.pioneerDone = d.pioneerDone || {};
+      state.statsFlags = Object.assign({ usedBlueprint: false }, d.statsFlags || {});
       state.tierIdx = Number(d.tierIdx) || 0;
       state.shipped = d.shipped || {};
       state.produced = d.produced || {};
@@ -4100,6 +4705,9 @@
           b.inputs = sb.i || b.inputs; b.progress = sb.p || 0; b.fuel = sb.f || 0;
           b.beltItems = sb.bi || []; b.hopperPile = sb.hp || []; b.storeItems = sb.si || [];
           b.splitBuf = sb.sb || []; b.outPile = sb.op || []; b.lockedRecipeIdx = typeof sb.lr === 'number' ? sb.lr : -1;
+          b.filterItem = typeof sb.flt === 'string' ? sb.flt : '';
+          b.batteryCharge = typeof sb.bat === 'number' ? sb.bat : (sb.t === 'battery' ? 25 : 0);
+          b.sinkBuf = Array.isArray(sb.skb) ? sb.skb : [];
           state.grid[sb.r][sb.c].building = b;
         }
       }
@@ -5496,6 +6104,62 @@
       g(MESH.cbox, 0, 0.15, 0, 0.86, 0.3, 0.86, '#f28b1d', { spec: 0.58, shine: 48 });
       g(MESH.cbox, 0, 0.34, 0, 0.64, 0.14, 0.64, '#ffd06b', { spec: 0.68 });
       g(MESH.cone, 0, 0.46, 0.24, 0.18, 0.22, 0.18, '#5eff7d', { rx: Math.PI/2, unlit: true });
+    } else if (b.type === 'smartsplitter') {
+      g(MESH.cbox, 0, 0.16, 0, 0.88, 0.32, 0.88, '#5b3fd4', { spec: 0.62, shine: 54 });
+      g(MESH.cbox, 0, 0.36, 0, 0.66, 0.14, 0.66, '#8b6bff', { spec: 0.7 });
+      // Gold front filtered chute collar (+Z)
+      g(MESH.cbox, 0, 0.17, 0.42, 0.42, 0.22, 0.14, '#f5a623', { spec: 0.65 });
+      g(MESH.cone, 0, 0.48, 0.24, 0.17, 0.22, 0.17, '#47f0ff', { rx: Math.PI / 2, emissive: '#38d2ff', emStr: 0.8, unlit: true });
+      g(MESH.cone, 0.22, 0.48, 0, 0.14, 0.18, 0.14, '#fff', { rz: -Math.PI / 2, unlit: true });
+      g(MESH.cone, -0.22, 0.48, 0, 0.14, 0.18, 0.14, '#fff', { rz: Math.PI / 2, unlit: true });
+      g(MESH.cone, 0, 0.48, -0.22, 0.14, 0.18, 0.14, '#5eff7d', { rx: Math.PI / 2, unlit: true });
+      // Floating filter item crystal indicator
+      if (b.filterItem && ITEMS[b.filterItem]) {
+        g(MESH.octa, 0, 0.72 + Math.sin(state.time * 4 + b.col) * 0.05, 0, 0.24, 0.28, 0.24, ITEMS[b.filterItem].color, { ry: state.time * 1.8, emissive: ITEMS[b.filterItem].hi, emStr: 0.7, spec: 0.85 });
+      }
+    } else if (b.type === 'sink') {
+      g(MESH.cbox, 0, 0.12, 0, 0.94, 0.24, 0.94, '#2f3d52', { spec: 0.35 });
+      g(MESH.cbox, 0, 0.36, 0, 0.82, 0.28, 0.82, '#1e2c40', { spec: 0.45 });
+      // Wide dark hopper mouth & glowing shredder beam
+      g(MESH.cbox, 0, 0.52, 0, 0.68, 0.1, 0.68, '#0b1624', { spec: 0.1 });
+      g(MESH.box, 0, 0.56, 0, 0.52, 0.04, 0.12, '#38e8ff', { emissive: '#38e8ff', emStr: 1.05, unlit: true });
+      // Twin counter-rotating amber shredder rollers
+      g(MESH.cyl, 0, 0.58, -0.17, 0.18, 0.62, 0.18, '#f59e0b', { rz: Math.PI / 2, rx: b.anim * 4.0, spec: 0.72, shine: 56 });
+      g(MESH.cyl, 0, 0.58, 0.17, 0.18, 0.62, 0.18, '#fbbf24', { rz: Math.PI / 2, rx: -b.anim * 4.0, spec: 0.72, shine: 56 });
+      // Ticket antenna mast & spinning gold ticket diamond
+      g(MESH.cyl, -0.32, 0.86, -0.3, 0.06, 0.7, 0.06, '#94a3b8', { spec: 0.5 });
+      g(MESH.octa, -0.32, 1.24 + Math.sin(state.time * 4 + b.col) * 0.05, -0.3, 0.2, 0.26, 0.1, '#fde047', { ry: state.time * 2.2, emissive: '#f59e0b', emStr: 0.85, unlit: true });
+    } else if (b.type === 'battery') {
+      g(MESH.cbox, 0, 0.1, 0, 0.9, 0.2, 0.9, '#334155', { spec: 0.35 });
+      for (const sx of [-0.3, 0.3]) for (const sz of [-0.3, 0.3]) {
+        g(MESH.box, sx, 0.52, sz, 0.09, 0.72, 0.09, '#f59e0b', { spec: 0.5 });
+      }
+      g(MESH.cbox, 0, 0.52, 0, 0.56, 0.66, 0.56, '#0f172a', { alpha: 0.62, spec: 0.7 });
+      const cap = def.batteryCap[b.level - 1] || 100;
+      const frac = Math.max(0.05, Math.min(1, (b.batteryCharge || 0) / cap));
+      const disch = b.statusLed === 'warn';
+      const coreCol = disch ? '#fbbf24' : (frac > 0.25 ? '#4ade80' : '#f87171');
+      g(MESH.cyl, 0, 0.2 + 0.3 * frac, 0, 0.42, 0.6 * frac, 0.42, coreCol, { emissive: coreCol, emStr: disch ? 0.9 + Math.sin(state.time * 8) * 0.25 : 0.75, unlit: true });
+      g(MESH.cbox, 0, 0.92, 0, 0.72, 0.12, 0.72, '#cbd5e1', { spec: 0.6 });
+      g(MESH.cyl, 0, 1.02, 0, 0.28, 0.09, 0.28, coreCol, { emissive: coreCol, emStr: 0.8, unlit: true });
+    } else if (b.type === 'solar') {
+      g(MESH.cbox, 0, 0.09, 0, 0.88, 0.18, 0.88, '#d4e2f0', { spec: 0.24 });
+      g(MESH.cyl, 0, 0.44, 0, 0.16, 0.62, 0.16, '#475569', { spec: 0.5 });
+      const tiltS = Math.sin(b.anim * 0.45 + b.col) * 0.14;
+      // Wide crystalline solar wings framed in FICSIT gold
+      g(MESH.cbox, -0.26, 0.74, 0, 0.46, 0.05, 0.86, '#f5b82e', { rz: 0.28 + tiltS, spec: 0.5 });
+      g(MESH.box, -0.26, 0.765, 0, 0.4, 0.025, 0.78, '#133a6b', { rz: 0.28 + tiltS, spec: 0.85, shine: 72 });
+      g(MESH.box, -0.26, 0.78, 0, 0.03, 0.02, 0.76, '#38d2ff', { rz: 0.28 + tiltS, emissive: '#38d2ff', emStr: 0.5, unlit: true });
+      g(MESH.cbox, 0.26, 0.74, 0, 0.46, 0.05, 0.86, '#f5b82e', { rz: -0.28 + tiltS, spec: 0.5 });
+      g(MESH.box, 0.26, 0.765, 0, 0.4, 0.025, 0.78, '#133a6b', { rz: -0.28 + tiltS, spec: 0.85, shine: 72 });
+      g(MESH.box, 0.26, 0.78, 0, 0.03, 0.02, 0.76, '#38d2ff', { rz: -0.28 + tiltS, emissive: '#38d2ff', emStr: 0.5, unlit: true });
+    } else if (b.type === 'beacon') {
+      g(MESH.cbox, 0, 0.1, 0, 0.92, 0.2, 0.92, '#334155', { spec: 0.4 });
+      g(MESH.cbox, 0, 0.26, 0, 0.68, 0.14, 0.68, '#0284c7', { spec: 0.65 });
+      g(MESH.cyl, 0, 0.68, 0, 0.24, 0.72, 0.24, '#e0f2fe', { spec: 0.75 });
+      g(MESH.torusThin, 0, 0.66, 0, 0.64, 0.48, 0.64, '#38bdf8', { rx: 0.55, ry: b.anim * 2.2, emissive: '#38bdf8', emStr: 0.9, unlit: true });
+      g(MESH.torusThin, 0, 0.86, 0, 0.48, 0.36, 0.48, '#a5f3fc', { rx: -0.55, ry: -b.anim * 2.6, emissive: '#67e8f9', emStr: 0.9, unlit: true });
+      g(MESH.sphere, 0, 1.18 + Math.sin(state.time * 4 + b.col) * 0.05, 0, 0.24, 0.24, 0.24, '#67e8f9', { emissive: '#22d3ee', emStr: 1.1, unlit: true });
     } else if (b.type === 'hopper') {
       // Wide steel tray holding live stacked 3D items
       g(MESH.cbox, 0, 0.08, -0.14, 0.92, 0.16, 0.72, '#cfdbe6', { spec: 0.32 });
@@ -5533,9 +6197,9 @@
       }
     }
     // Live status LED sphere on machine corner
-    if (!ghost && (def.output || def.recipes || def.fuelItem || b.type === 'geothermal')) {
+    if (!ghost && (def.output || def.recipes || def.fuelItem || b.type === 'geothermal' || b.type === 'solar' || b.type === 'battery' || b.type === 'beacon' || b.type === 'sink')) {
       const ledCol = b.statusLed === 'block' ? '#ff4444' : b.statusLed === 'warn' ? '#ffbe33' : '#3ee660';
-      const ledY = b.type === 'logger' ? 0.68 : b.type === 'kiln' ? 0.94 : b.type === 'drill' ? 1.24 : b.type === 'coalgen' ? 0.72 : 0.96;
+      const ledY = b.type === 'logger' ? 0.68 : b.type === 'kiln' ? 0.94 : b.type === 'drill' ? 1.24 : b.type === 'coalgen' ? 0.72 : b.type === 'battery' ? 1.0 : b.type === 'beacon' ? 0.36 : 0.96;
       g(MESH.sphere, 0.18, ledY, -0.18, 0.11, 0.11, 0.11, ledCol, { emissive: ledCol, emStr: 0.95, unlit: true });
     }
     curAlpha = prevAlpha;
@@ -5769,6 +6433,35 @@
     if (state.selectedTile) {
       drawM(MESH.torusThin, state.selectedTile.col + 0.5, 0.065, state.selectedTile.row + 0.5, 1.06, 0.65, 1.06, '#7be8ff', { emissive: '#38d2ff', emStr: 0.9, unlit: true });
     }
+    // Boost Pylon 5x5 aura boundary (when placing, moving, or selecting a Pylon)
+    const beaconCenters = [];
+    if (state.selectedTile) {
+      const sb = getTile(state.selectedTile.col, state.selectedTile.row)?.building;
+      if (sb && sb.type === 'beacon') beaconCenters.push({ c: sb.col, r: sb.row });
+    }
+    const pvTileB = state.pendingPlace || state.hoverTile;
+    if (activeBuildType === 'beacon' && pvTileB && inBounds(pvTileB.col, pvTileB.row)) {
+      beaconCenters.push({ c: pvTileB.col, r: pvTileB.row });
+    }
+    for (const bc of beaconCenters) {
+      const cx = bc.c + 0.5, cz = bc.r + 0.5;
+      drawM(MESH.box, cx, 0.025, cz, 5.0, 0.018, 5.0, '#22d3ee', { alpha: 0.14, unlit: true });
+      drawM(MESH.box, cx, 0.04, cz - 2.48, 5.0, 0.04, 0.08, '#67e8f9', { emissive: '#22d3ee', emStr: 0.8, unlit: true });
+      drawM(MESH.box, cx, 0.04, cz + 2.48, 5.0, 0.04, 0.08, '#67e8f9', { emissive: '#22d3ee', emStr: 0.8, unlit: true });
+      drawM(MESH.box, cx - 2.48, 0.04, cz, 0.08, 0.04, 5.0, '#67e8f9', { emissive: '#22d3ee', emStr: 0.8, unlit: true });
+      drawM(MESH.box, cx + 2.48, 0.04, cz, 0.08, 0.04, 5.0, '#67e8f9', { emissive: '#22d3ee', emStr: 0.8, unlit: true });
+    }
+    // Upgradable belt line preview (when holding Mk.2/Mk.3 over a lower-tier belt)
+    if (!state.beltBlueprint && BUILDINGS[state.tool]?.isBelt && pvTileB && inBounds(pvTileB.col, pvTileB.row)) {
+      const hovB = getTile(pvTileB.col, pvTileB.row)?.building;
+      if (hovB && BUILDINGS[hovB.type].isBelt && (BUILDINGS[state.tool].beltRank || 1) > (BUILDINGS[hovB.type].beltRank || 1)) {
+        const chain = getBeltUpgradeChain(hovB, state.tool);
+        const hiCol = BUILDINGS[state.tool].beltRank === 3 ? '#38e8ff' : '#fbbf24';
+        for (const cb of chain.belts) {
+          drawM(MESH.box, cb.col + 0.5, 0.032, cb.row + 0.5, 0.90, 0.03, 0.90, hiCol, { alpha: 0.30 * pulse + 0.14, unlit: true });
+        }
+      }
+    }
     // Pending place ring (touch)
     if (state.pendingPlace) {
       drawM(MESH.torusThin, state.pendingPlace.col + 0.5, 0.075, state.pendingPlace.row + 0.5, 1.06, 0.7, 1.06, '#ffea66', { emissive: '#ffd033', emStr: 0.95, unlit: true });
@@ -5978,6 +6671,15 @@
         const p = projectToScreen(c + 0.5, 1.15, r + 0.5);
         if (p.visible && p.depth < 28) drawPill(p.x, p.y, `${b.storeItems.length}/48`, 'rgba(14,42,72,0.86)', '#6ad4ff', '#fff', 9.5);
       }
+      if (b.type === 'battery' && b.statusLed === 'warn') {
+        const p = projectToScreen(c + 0.5, 1.32, r + 0.5);
+        if (p.visible && p.depth < 30) drawPill(p.x, p.y, '⚡ Discharging', 'rgba(116,66,14,0.92)', '#fde047', '#fef08a', 9.5);
+      }
+      if (b.type === 'beacon' && (b.level > 1 || (state.selectedTile && state.selectedTile.col === c && state.selectedTile.row === r))) {
+        const p = projectToScreen(c + 0.5, 1.48, r + 0.5);
+        const pct = Math.round((BUILDINGS.beacon.boostMult[b.level - 1] - 1) * 100);
+        if (p.visible && p.depth < 30) drawPill(p.x, p.y, `⚡+${pct}%`, 'rgba(12,74,110,0.92)', '#67e8f9', '#e0f2fe', 9.5);
+      }
       if (b.statusMissing) {
         const p = projectToScreen(c + 0.5, 1.52 + Math.sin(state.time * 4) * 0.06, r + 0.5);
         if (p.visible && p.depth < 28) {
@@ -6080,10 +6782,20 @@
         const cost = (curB && (chk.replaceBelt || chk.overBelt)) ? Math.max(0, def.cost - BUILDINGS[curB.type].cost) : def.cost;
         if (state.cash < cost) drawPill(p.x, p.y, `✗ Need $${cost}`, 'rgba(110,22,22,0.94)', '#ff8080');
         else if (state.pendingPlace) drawPill(p.x, p.y, `✓ Tap again or Place ($${cost})`, 'rgba(16,96,42,0.95)', '#82ff9e');
-        else drawPill(p.x, p.y, chk.replaceBelt ? `✓ Upgrade +$${cost}` : (chk.overBelt ? `✓ Splice $${cost}` : `✓ $${cost}`), 'rgba(16,96,42,0.94)', '#82ff9e');
+        else if (chk.replaceBelt && curB) {
+          const chain = getBeltUpgradeChain(curB, state.tool);
+          const lbl = chain.belts.length > 1
+            ? `✓ Upgrade +$${cost} · Shift+Click Line (${chain.belts.length} · $${chain.totalCost})`
+            : `✓ Upgrade +$${cost}`;
+          drawPill(p.x, p.y, lbl, 'rgba(16,96,42,0.94)', '#82ff9e');
+        }
+        else drawPill(p.x, p.y, chk.overBelt ? `✓ Splice $${cost}` : `✓ $${cost}`, 'rgba(16,96,42,0.94)', '#82ff9e');
       } else if (chk.reason) {
-        const existingBelt = def.isBelt && getTile(col, row)?.building && BUILDINGS[getTile(col, row).building.type].isBelt;
+        const curB = getTile(col, row)?.building;
+        const existingBelt = def.isBelt && curB && BUILDINGS[curB.type].isBelt;
+        const connectableB = def.isBelt && curB && !BUILDINGS[curB.type].isBelt && !['geothermal', 'battery', 'solar', 'beacon'].includes(curB.type);
         if (existingBelt) drawPill(p.x, p.y, '↻ Click to blueprint from belt', 'rgba(18,64,108,0.94)', '#7cd4ff');
+        else if (connectableB) drawPill(p.x, p.y, `⚡ Click to connect ${BUILDINGS[curB.type].name}`, 'rgba(12,68,94,0.94)', '#7af4ff');
         else drawPill(p.x, p.y, `✗ ${chk.reason}`, 'rgba(110,22,22,0.94)', '#ff8080');
       }
     }
@@ -6190,7 +6902,12 @@
     for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
       const b = state.grid[r][c].building;
       if (!b) continue;
-      mmCtx.fillStyle = BUILDINGS[b.type].isBelt ? '#1e8be6' : b.type === 'hopper' ? '#47f0ff' : b.type === 'coalgen' || b.type === 'geothermal' ? '#ffbe33' : '#f2f7ff';
+      mmCtx.fillStyle = BUILDINGS[b.type].isBelt ? '#1e8be6'
+        : b.type === 'hopper' ? '#47f0ff'
+        : (b.type === 'coalgen' || b.type === 'geothermal' || b.type === 'solar' || b.type === 'battery') ? '#ffbe33'
+        : b.type === 'sink' ? '#fde047'
+        : b.type === 'beacon' ? '#38bdf8'
+        : '#f2f7ff';
       mmCtx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
     }
     mmCtx.fillStyle = '#ff6a1a';
@@ -6234,6 +6951,11 @@
       cryoforge: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="4" y="10" width="18" height="9" rx="3" fill="#8b52ff" stroke="#d8c4ff" stroke-width="1.2"/><polygon points="13,2 18,8 13,13 8,8" fill="#47f0ff" stroke="#fff" stroke-width="1.2"/></svg>`,
       coalgen: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="3" y="8" width="14" height="11" rx="3" fill="#f29a24" stroke="#ffe09e" stroke-width="1.2"/><rect x="16" y="3" width="6" height="16" rx="2" fill="#4c5c70"/></svg>`,
       geothermal: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="5" y="7" width="16" height="12" rx="4" fill="#28cc92" stroke="#b8ffe6" stroke-width="1.3"/><circle cx="13" cy="6" r="4" fill="#ff9d3b"/></svg>`,
+      smartsplitter: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="4" y="4" width="18" height="14" rx="4" fill="#5b3fd4" stroke="#c4b5fd" stroke-width="1.3"/><path d="M8 11h10M13 6v10" stroke="#47f0ff" stroke-width="1.8"/><rect x="17" y="8" width="5" height="6" rx="1.5" fill="#f5a623"/></svg>`,
+      sink: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="3" y="8" width="20" height="11" rx="3" fill="#2f3d52" stroke="#fde047" stroke-width="1.3"/><rect x="6" y="11" width="14" height="4" rx="1.5" fill="#38e8ff"/><polygon points="13,1 16,6 13,9 10,6" fill="#fde047"/></svg>`,
+      beacon: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="7" y="14" width="12" height="6" rx="2" fill="#0284c7"/><ellipse cx="13" cy="11" rx="9" ry="4" fill="none" stroke="#67e8f9" stroke-width="1.4"/><circle cx="13" cy="7" r="4" fill="#67e8f9" stroke="#fff" stroke-width="1.2"/></svg>`,
+      battery: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="6" y="5" width="14" height="15" rx="3" fill="#1e293b" stroke="#f59e0b" stroke-width="1.4"/><rect x="10" y="2" width="6" height="3" rx="1" fill="#cbd5e1"/><rect x="9" y="9" width="8" height="8" rx="1.5" fill="#4ade80"/></svg>`,
+      solar: `<svg viewBox="0 0 26 22" width="24" height="20"><rect x="11" y="12" width="4" height="8" fill="#64748b"/><polygon points="2,6 24,6 21,13 5,13" fill="#133a6b" stroke="#f5b82e" stroke-width="1.4"/><line x1="9" y1="6" x2="10" y2="13" stroke="#38d2ff" stroke-width="1.2"/><line x1="17" y1="6" x2="16" y2="13" stroke="#38d2ff" stroke-width="1.2"/></svg>`,
     };
     return m[id] || '';
   }
@@ -6293,10 +7015,12 @@
     card.classList.toggle('ready', !!c.ready);
     card.classList.toggle('collapsed', !!state.contractCollapsed);
     document.getElementById('contractStreak').textContent = `🔥 ${state.contractStreak}`;
+    const sw = document.getElementById('contractSwatch');
+    if (sw && ITEMS[c.item]) sw.style.background = ITEMS[c.item].color;
     document.getElementById('contractGoalText').textContent = `Ship ${c.qty} ${ITEMS[c.item].name}`;
     document.getElementById('contractTimer').textContent = c.ready ? 'READY' : `${Math.ceil(c.timeLeft)}s`;
     document.getElementById('contractFill').style.width = `${Math.min(100, (c.progress / c.qty) * 100)}%`;
-    document.getElementById('contractRewardText').textContent = `+$${c.rewardCash}${c.rewardShards ? ` · 💎${c.rewardShards}` : ''}${c.triggersSurge ? ' · ⚡2×' : ''}`;
+    document.getElementById('contractRewardText').textContent = `+$${c.rewardCash}${c.rewardShards ? ` · 💎${c.rewardShards}` : ''}${c.triggersSurge ? ' · ⚡2×' : ' · +Bonus'}`;
     document.getElementById('contractCountText').textContent = `${c.progress}/${c.qty}`;
     document.getElementById('contractClaimBtn').style.display = c.ready ? '' : 'none';
   }
@@ -6316,11 +7040,16 @@
     document.getElementById('bpDesc').textContent = def.desc;
     const rateEl = document.getElementById('bpRate');
     if (def.cycle) { rateEl.style.display = ''; rateEl.textContent = `${Math.round(60 / def.cycle)}/min`; }
-    else if (def.isBelt) { rateEl.style.display = ''; rateEl.textContent = `${(def.speed * 1.4).toFixed(1)}/s`; }
+    else if (def.isBelt) {
+      const bm = 1 + (state.shop?.beltSpeed || 0) * 0.2;
+      rateEl.style.display = ''; rateEl.textContent = `${Math.round(def.speed * bm * 63)}/min`;
+    }
+    else if (def.boostMult) { rateEl.style.display = ''; rateEl.textContent = `+${Math.round((def.boostMult[0] - 1) * 100)}% 5×5`; }
     else { rateEl.style.display = 'none'; }
     const pwEl = document.getElementById('bpPower');
     if (def.power) { pwEl.style.display = ''; pwEl.className = 'bp-tag mw'; pwEl.textContent = `-${def.power} MW`; }
     else if (def.powerGen) { pwEl.style.display = ''; pwEl.className = 'bp-tag gen'; pwEl.textContent = `+${def.powerGen[0]} MW`; }
+    else if (def.powerOut) { pwEl.style.display = ''; pwEl.className = 'bp-tag gen'; pwEl.textContent = `+${def.powerOut[0]} MW Cap`; }
     else { pwEl.style.display = 'none'; }
     const trEl = document.getElementById('bpTerrain');
     if (def.needsDeposit === 'timber') { trEl.style.display = ''; trEl.textContent = 'Timber'; }
@@ -6345,9 +7074,14 @@
     }
 
     const pp = document.getElementById('powerPill');
-    document.getElementById('powerText').textContent = `${state.powerUsed}/${state.powerCap} MW`;
-    pp.className = 'hud-pill stat-pill ' + (state.powerEff < 0.7 ? 'power-low' : state.powerEff < 0.99 ? 'power-warn' : 'power-ok');
+    const batSuffix = state.batteryDischargeMW > 0.1 ? ' 🔋' : '';
+    document.getElementById('powerText').textContent = `${state.powerUsed}/${state.powerCap} MW${batSuffix}`;
+    pp.className = 'hud-pill stat-pill power-pill-btn ' + (state.powerEff < 0.7 ? 'power-low' : (state.powerEff < 0.99 || state.batteryDischargeMW > 0.1) ? 'power-warn' : 'power-ok');
     document.getElementById('shardText').textContent = state.shards;
+    const tkEl = document.getElementById('ticketText');
+    const tkPill = document.getElementById('ticketPill');
+    if (tkEl) tkEl.textContent = state.tickets;
+    if (tkPill) tkPill.classList.toggle('has-tickets', state.tickets > 0);
 
     const tier = currentTier();
     document.getElementById('tierTag').textContent = `Tier ${tier.level}`;
@@ -6357,7 +7091,23 @@
     document.getElementById('tierFill').style.width = tier.level >= 5 ? '100%' : `${Math.min(100, (prog / tier.target) * 100)}%`;
     document.getElementById('tierRewardText').textContent = tier.rewardText;
     document.getElementById('rankText').textContent = currentRank();
+    const microEl = document.getElementById('tierMicroStep');
+    if (microEl) {
+      const nextStep = PIONEER_STEPS.find(st => !state.pioneerDone[st.id]);
+      microEl.textContent = nextStep ? `Next Goal: ${nextStep.label} (+$${nextStep.rewardCash})` : '✓ All Pioneer Goals Complete!';
+    }
     document.getElementById('sectorCountLabel').textContent = `${state.unlockedSectors.filter(Boolean).length}/4`;
+
+    const uabtn = document.getElementById('upgradeAllBeltsBtn');
+    if (uabtn && uabtn.style.display !== 'none' && BUILDINGS[state.tool]?.isBelt && BUILDINGS[state.tool].beltRank > 1) {
+      const allUp = getAllUpgradableBelts(state.tool);
+      if (allUp.belts.length > 0) {
+        uabtn.textContent = `Upgrade All (${allUp.belts.length} · $${allUp.totalCost})`;
+        uabtn.disabled = state.cash < allUp.totalCost;
+      } else {
+        uabtn.style.display = 'none';
+      }
+    }
 
     const hireBtn = document.getElementById('hireBtn'), hc = 120 * Math.pow(2, state.workers.length - 1);
     if (state.workers.length >= 5) { hireBtn.disabled = true; document.getElementById('hireCost').textContent = 'MAX'; }
@@ -6369,20 +7119,51 @@
       const b = getTile(state.selectedTile.col, state.selectedTile.row)?.building;
       if (b) {
         const def = BUILDINGS[b.type];
-        document.getElementById('inspProgressFill').style.width = `${Math.min(100, (def.fuelItem ? b.burnProgress : b.progress) * 100)}%`;
+        let pFill = 0;
+        if (def.fuelItem) pFill = b.burnProgress * 100;
+        else if (b.type === 'battery') pFill = ((b.batteryCharge || 0) / (def.batteryCap[b.level - 1] || 100)) * 100;
+        else if (b.type === 'sink') pFill = (b.sinkProgress || 0) * 100;
+        else pFill = (b.progress || 0) * 100;
+        document.getElementById('inspProgressFill').style.width = `${Math.min(100, Math.max(0, pFill))}%`;
+
         // Live Satisfactory-style status & throughput pill
         const stEl = document.getElementById('inspStatusBadge');
         let stCls = 'ok', stTxt = '● Active';
         if (def.isBelt) {
-          stTxt = `● ${def.speed.toFixed(1)}× speed · ${b.beltItems.length} item${b.beltItems.length === 1 ? '' : 's'}`;
+          const bm = 1 + (state.shop?.beltSpeed || 0) * 0.2;
+          const ipm = Math.round(def.speed * bm * 63);
+          const congested = b.beltItems.length >= 2 && b.beltItems[0].t >= 0.90;
+          stCls = congested ? 'warn' : 'ok';
+          stTxt = congested ? `▲ Congested · ${ipm}/m` : `● ${ipm}/min · ${b.beltItems.length} item${b.beltItems.length === 1 ? '' : 's'}`;
         } else if (def.output || def.recipes) {
           const rec = pickMachineRecipe(b, def);
           const purity = (b.type === 'drill' || b.type === 'logger') && getTile(b.col, b.row)?.pure ? 2 : 1;
           const rate = Math.round((60 / rec.cycle) * speedMult(b) * purity * state.powerEff);
-          if (b.statusLed === 'block') { stCls = 'block'; stTxt = `■ Output Full`; }
+          if (b.statusLed === 'block') { stCls = 'block'; stTxt = '■ Output Full'; }
           else if (b.statusMissing) { stCls = 'warn'; stTxt = `▲ Waiting: ${ITEMS[b.statusMissing]?.name || b.statusMissing}`; }
           else if (state.powerEff < 0.99) { stCls = 'warn'; stTxt = `⚡ Brownout ${Math.round(state.powerEff * 100)}% · ${rate}/m`; }
           else { stTxt = `● Running · ${rate}/min`; }
+        } else if (b.type === 'smartsplitter') {
+          stTxt = `● Filter Front: ${b.filterItem ? (ITEMS[b.filterItem]?.name || b.filterItem) : 'Any'}`;
+        } else if (b.type === 'sink') {
+          stCls = state.powerEff > 0.35 ? 'ok' : 'warn';
+          stTxt = `● Shredding · ${state.sinkPoints}/${nextTicketCost()} pts`;
+        } else if (b.type === 'battery') {
+          const cap = def.batteryCap[b.level - 1] || 100;
+          const pct = Math.round(((b.batteryCharge || 0) / cap) * 100);
+          if (b.statusLed === 'warn') { stCls = 'warn'; stTxt = `⚡ Discharging +${def.powerOut[b.level - 1]} MW`; }
+          else { stCls = pct > 15 ? 'ok' : 'warn'; stTxt = `● Charged ${pct}%`; }
+        } else if (b.type === 'solar') {
+          stTxt = `● Clean Solar +${def.powerGen[b.level - 1]} MW`;
+        } else if (b.type === 'beacon') {
+          const rad = def.boostRadius || 2;
+          let cnt = 0;
+          for (let dr = -rad; dr <= rad; dr++) for (let dc = -rad; dc <= rad; dc++) {
+            const tb = getTile(b.col + dc, b.row + dr)?.building;
+            if (tb && tb !== b && (BUILDINGS[tb.type].output || BUILDINGS[tb.type].recipes)) cnt++;
+          }
+          stCls = state.powerEff > 0.4 ? 'ok' : 'warn';
+          stTxt = `● Boosting ${cnt} machine${cnt === 1 ? '' : 's'} (+${Math.round((def.boostMult[b.level - 1] - 1) * 100)}%)`;
         } else if (b.type === 'coalgen') {
           stCls = b.fuel > 0 ? 'ok' : 'warn';
           stTxt = b.fuel > 0 ? `● Generating +${def.powerGen[b.level - 1]} MW` : '▲ Out of Coal Fuel';
@@ -6405,13 +7186,42 @@
         }
         if (b.type === 'hopper') chips.push(`<span class="stock-chip">Tray: ${b.hopperPile.length}/20</span>`);
         if (b.type === 'storage') chips.push(`<span class="stock-chip">Vault: ${b.storeItems.length}/48</span>`);
+        if (b.type === 'sink') {
+          chips.push(`<span class="stock-chip">Sink Buf: ${b.sinkBuf.length}/10</span>`);
+          chips.push(`<span class="stock-chip">Total: ${state.sinkTotal.toLocaleString()} pts</span>`);
+        }
+        if (b.type === 'battery') {
+          chips.push(`<span class="stock-chip">Stored: ${Math.round(b.batteryCharge || 0)}/${def.batteryCap[b.level - 1]} MWh</span>`);
+        }
         if (b.type === 'coalgen') chips.push(`<span class="stock-chip">Coal Fuel: ${b.fuel}/12</span>`);
-        if (b.type === 'splitter' || b.type === 'merger') chips.push(`<span class="stock-chip">Buf: ${b.splitBuf.length}</span>`);
+        if (b.type === 'splitter' || b.type === 'smartsplitter' || b.type === 'merger') chips.push(`<span class="stock-chip">Buf: ${b.splitBuf.length}</span>`);
         if (b.outPile?.length > 0) chips.push(`<span class="stock-chip">Out: ${b.outPile.length}</span>`);
         setHTMLIfChanged(document.getElementById('inspStocks'), chips.join(''));
+
         const upg = document.getElementById('inspUpgradeBtn');
-        if (def.upgradeCosts && b.level < 3) upg.disabled = state.cash < def.upgradeCosts[b.level - 1];
-        if (def.power) {
+        const upLine = document.getElementById('inspUpLineBtn');
+        if (def.isBelt) {
+          const nextBelt = getNextBeltType(b.type);
+          if (nextBelt && BUILDINGS[nextBelt].tier <= currentTier().level) {
+            const singleCost = Math.max(0, BUILDINGS[nextBelt].cost - def.cost);
+            const chain = getBeltUpgradeChain(b, nextBelt);
+            upg.disabled = state.cash < singleCost;
+            if (upLine) {
+              if (chain.belts.length > 1) {
+                upLine.style.display = '';
+                upLine.textContent = `Line (${chain.belts.length}) $${chain.totalCost}`;
+                upLine.disabled = state.cash < chain.totalCost;
+              } else {
+                upLine.style.display = 'none';
+              }
+            }
+          } else if (upLine) {
+            upLine.style.display = 'none';
+          }
+        } else if (def.upgradeCosts && b.level < 3) {
+          upg.disabled = state.cash < def.upgradeCosts[b.level - 1];
+        }
+        if (def.power && (def.output || def.recipes)) {
           document.getElementById('inspOcBtn').disabled = state.shards < 1 || b.shards >= 3;
           document.getElementById('inspOcBtn').textContent = b.shards >= 3 ? 'MAX' : '+1 Shard';
           document.getElementById('ocMultText').textContent = `${100 + b.shards * 50}%`;
@@ -6426,6 +7236,7 @@
           (b.type === 'coalgen' && it === 'coal' && b.fuel < 12) ||
           (b.type === 'storage' && b.storeItems.length < 48) ||
           (b.type === 'hopper' && b.hopperPile.length < 20) ||
+          (b.type === 'sink' && b.sinkBuf.length < 10) ||
           ((def.inputs || def.recipes) && machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 8)
         );
         const hasFlushable = (def.isBelt && b.beltItems.length > 0) || (b.outPile?.length > 0) ||
@@ -6442,7 +7253,11 @@
       }
     }
 
-    if (document.getElementById('guideModal').classList.contains('open') && state.modalTab === 'stats') updateStatsPane();
+    if (document.getElementById('guideModal').classList.contains('open')) {
+      if (state.modalTab === 'stats') updateStatsPane();
+      else if (state.modalTab === 'goals') renderGoalsPane();
+      else if (state.modalTab === 'shop') renderShopPane();
+    }
   }
 
   function updateInspector() {
@@ -6458,6 +7273,9 @@
     const meta = [];
     if (def.power) meta.push(`<span class="insp-tag mw">-${machinePowerDraw(b)} MW</span>`);
     if (def.powerGen) meta.push(`<span class="insp-tag mw">+${def.powerGen[b.level - 1]} MW</span>`);
+    if (def.powerOut) meta.push(`<span class="insp-tag mw">+${def.powerOut[b.level - 1]} MW Backup</span>`);
+    if (def.boostMult) meta.push(`<span class="insp-tag oc">+${Math.round((def.boostMult[b.level - 1] - 1) * 100)}% 5×5 Aura</span>`);
+    if ((b.beaconBoost || 1.0) > 1.01) meta.push(`<span class="insp-tag oc">⚡ PYLON +${Math.round((b.beaconBoost - 1) * 100)}%</span>`);
     if (tile.pure) meta.push(`<span class="insp-tag oc">2× PURE NODE</span>`);
     setHTMLIfChanged(document.getElementById('inspMeta'), meta.join(''));
     const recRow = document.getElementById('inspRecipeRow');
@@ -6479,43 +7297,454 @@
         };
         makeChip(-1, 'Auto');
         def.recipes.forEach((rec, idx) => makeChip(idx, ITEMS[rec.output]?.name || rec.output));
+      } else if (b.type === 'smartsplitter') {
+        recRow.classList.add('show');
+        recRow.innerHTML = '';
+        const filterItems = ['', 'log', 'coal', 'ore', 'copper', 'quartz', 'ingot', 'copperIngot', 'coil', 'lens', 'turbine', 'cryocore'];
+        for (const ik of filterItems) {
+          const ch = document.createElement('button');
+          ch.className = 'recipe-chip ' + ((b.filterItem || '') === ik ? 'active' : '');
+          ch.innerHTML = ik ? `<span class="swatch" style="background:${ITEMS[ik].color}"></span>${ITEMS[ik].name.split(' ')[0]}` : 'Any';
+          ch.addEventListener('click', () => {
+            b.filterItem = ik;
+            SFX.belt();
+            updateInspector();
+            saveGame();
+          });
+          recRow.appendChild(ch);
+        }
       } else {
         recRow.classList.remove('show');
         recRow.innerHTML = '';
       }
     }
-    document.getElementById('inspProgressWrap').style.display = (def.output || def.recipes || def.fuelItem) ? '' : 'none';
-    document.getElementById('inspOcRow').style.display = def.power ? '' : 'none';
+    document.getElementById('inspProgressWrap').style.display = (def.output || def.recipes || def.fuelItem || b.type === 'battery' || b.type === 'sink') ? '' : 'none';
+    document.getElementById('inspOcRow').style.display = (def.power && (def.output || def.recipes)) ? '' : 'none';
     const upg = document.getElementById('inspUpgradeBtn');
-    if (def.upgradeCosts && b.level < 3) { upg.style.display = ''; upg.textContent = `Upgrade $${def.upgradeCosts[b.level - 1]}`; upg.disabled = state.cash < def.upgradeCosts[b.level - 1]; }
-    else if (def.upgradeCosts) { upg.style.display = ''; upg.textContent = 'MAX LV'; upg.disabled = true; }
-    else upg.style.display = 'none';
+    const upLine = document.getElementById('inspUpLineBtn');
+    if (upLine) upLine.style.display = 'none';
+    if (def.isBelt) {
+      const nextBelt = getNextBeltType(b.type);
+      if (!nextBelt) {
+        upg.style.display = ''; upg.textContent = 'MAX BELT'; upg.disabled = true;
+      } else if (BUILDINGS[nextBelt].tier > currentTier().level) {
+        upg.style.display = ''; upg.textContent = `${BUILDINGS[nextBelt].short} (T${BUILDINGS[nextBelt].tier})`; upg.disabled = true;
+      } else {
+        const singleCost = Math.max(0, BUILDINGS[nextBelt].cost - def.cost);
+        const chain = getBeltUpgradeChain(b, nextBelt);
+        upg.style.display = '';
+        upg.textContent = chain.belts.length > 1 ? `1 Tile $${singleCost}` : `→ ${BUILDINGS[nextBelt].short} $${singleCost}`;
+        upg.disabled = state.cash < singleCost;
+        if (upLine && chain.belts.length > 1) {
+          upLine.style.display = '';
+          upLine.textContent = `Line (${chain.belts.length}) $${chain.totalCost}`;
+          upLine.disabled = state.cash < chain.totalCost;
+        }
+      }
+    } else if (def.upgradeCosts && b.level < 3) {
+      upg.style.display = ''; upg.textContent = `Upgrade $${def.upgradeCosts[b.level - 1]}`; upg.disabled = state.cash < def.upgradeCosts[b.level - 1];
+    } else if (def.upgradeCosts) {
+      upg.style.display = ''; upg.textContent = 'MAX LV'; upg.disabled = true;
+    } else {
+      upg.style.display = 'none';
+    }
     document.getElementById('inspRotateBtn').style.display = def.rotatable ? '' : 'none';
     const cBtn = document.getElementById('inspConnectBtn');
-    if (cBtn) cBtn.style.display = b.type !== 'geothermal' ? '' : 'none';
+    if (cBtn) cBtn.style.display = !['geothermal', 'battery', 'solar', 'beacon'].includes(b.type) ? '' : 'none';
     el.classList.add('open');
     updateHUD();
   }
 
+  // =========================================================================
+  // INTERACTIVE 4-TAB FICSIT CODEX (Recipes, Goals, AWESOME Shop, Analytics)
+  // =========================================================================
+  function getRecipeCatalog() {
+    return [
+      { output: 'log',         machine: 'logger',    inputs: {},                       cycle: 1.85, tier: 1, cat: 'raw',      note: 'Timber Deposit' },
+      { output: 'coal',        machine: 'kiln',      inputs: { log: 1 },               cycle: 2.0,  tier: 1, cat: 'refined',  note: 'Fuels Coal Generators' },
+      { output: 'ore',         machine: 'drill',     inputs: {},                       cycle: 2.0,  tier: 2, cat: 'raw',      note: 'Iron Vein (Pure = 2×)' },
+      { output: 'copper',      machine: 'drill',     inputs: {},                       cycle: 2.0,  tier: 2, cat: 'raw',      note: 'Copper Vein (Pure = 2×)' },
+      { output: 'quartz',      machine: 'drill',     inputs: {},                       cycle: 2.0,  tier: 2, cat: 'raw',      note: 'Quartz Vein (Pure = 2×)' },
+      { output: 'ingot',       machine: 'smelter',   inputs: { ore: 1, coal: 1 },      cycle: 2.3,  tier: 2, cat: 'refined',  note: 'Blast Smelter recipe' },
+      { output: 'copperIngot', machine: 'smelter',   inputs: { copper: 1 },            cycle: 2.0,  tier: 2, cat: 'refined',  note: 'Blast Smelter recipe' },
+      { output: 'coil',        machine: 'refiner',   inputs: { copperIngot: 1 },       cycle: 2.1,  tier: 3, cat: 'refined',  note: 'Wire Refiner recipe' },
+      { output: 'lens',        machine: 'refiner',   inputs: { quartz: 1 },            cycle: 2.4,  tier: 3, cat: 'refined',  note: 'Wire Refiner recipe' },
+      { output: 'turbine',     machine: 'assembler', inputs: { ingot: 1, coil: 1 },    cycle: 2.8,  tier: 3, cat: 'endgame',  note: 'Tier 3 Milestone part' },
+      { output: 'cryocore',    machine: 'cryoforge', inputs: { turbine: 1, lens: 1 },  cycle: 3.4,  tier: 4, cat: 'endgame',  note: 'Tier 4 Mastery part' },
+    ];
+  }
+
+  function openCodex(tab = state.modalTab, focusItem = null) {
+    state.modalTab = tab;
+    if (focusItem) state.expandedRecipeItem = focusItem;
+    document.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t.dataset.mtab === tab));
+    document.getElementById('modalRecipesPane').style.display = tab === 'recipes' ? '' : 'none';
+    document.getElementById('modalGoalsPane').style.display = tab === 'goals' ? '' : 'none';
+    document.getElementById('modalShopPane').style.display = tab === 'shop' ? '' : 'none';
+    document.getElementById('modalStatsPane').style.display = tab === 'stats' ? '' : 'none';
+    document.getElementById('guideModal').classList.add('open');
+    if (tab === 'recipes') renderRecipesPane();
+    else if (tab === 'goals') renderGoalsPane();
+    else if (tab === 'shop') renderShopPane();
+    else if (tab === 'stats') updateStatsPane();
+  }
+
+  function equipBuildingTool(type) {
+    const def = BUILDINGS[type];
+    if (!def) return;
+    if (def.tier > currentTier().level) { SFX.err(); addToast(`${def.name} unlocks at Tier ${def.tier}`); return; }
+    state.dockTab = def.tab;
+    document.querySelectorAll('.dock-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.dockTab));
+    buildDockUI();
+    setTool(type);
+    document.getElementById('guideModal').classList.remove('open');
+  }
+
+  function jumpToTile(col, row, select = true) {
+    state.targetCamX = col + 0.5;
+    state.targetCamZ = row + 0.5;
+    if (select) {
+      state.selectedTile = { col, row };
+      updateInspector();
+    }
+    document.getElementById('guideModal').classList.remove('open');
+    SFX.belt();
+  }
+
+  function renderRecipesPane() {
+    const listEl = document.getElementById('recipeCardsList');
+    if (!listEl) return;
+    const cat = getRecipeCatalog();
+    const byOut = {};
+    for (const r of cat) byOut[r.output] = r;
+    const q = (state.recipeSearch || '').trim().toLowerCase();
+    const tLv = currentTier().level;
+
+    const filtered = cat.filter(r => {
+      if (state.recipeFilter === 'unlocked' && r.tier > tLv) return false;
+      if (['raw', 'refined', 'endgame'].includes(state.recipeFilter) && r.cat !== state.recipeFilter) return false;
+      if (q) {
+        const itName = (ITEMS[r.output]?.name || '').toLowerCase();
+        const mName = (BUILDINGS[r.machine]?.name || '').toLowerCase();
+        const inNames = Object.keys(r.inputs).map(k => (ITEMS[k]?.name || '').toLowerCase()).join(' ');
+        if (!itName.includes(q) && !mName.includes(q) && !inNames.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const buildTreeRows = (itemKey, depth = 0, seen = new Set()) => {
+      const rec = byOut[itemKey];
+      if (!rec || seen.has(itemKey) || depth > 4) return '';
+      const nextSeen = new Set(seen); nextSeen.add(itemKey);
+      const pad = depth * 16;
+      const itDef = ITEMS[itemKey];
+      const mDef = BUILDINGS[rec.machine];
+      const inEntries = Object.entries(rec.inputs);
+      const line = `<div class="tree-node" style="margin-left:${pad}px;">
+        <span style="color:#64748b;">${depth === 0 ? '●' : '└'}</span>
+        <span class="swatch" style="background:${itDef.color}"></span>
+        <strong style="color:#f8fafc;">${itDef.name}</strong>
+        <span style="color:#94a3b8;">via ${mDef.short} (${Math.round(60 / rec.cycle)}/m)</span>
+        <span style="margin-left:auto;color:#86efac;font-weight:900;">$${itDef.value}</span>
+      </div>`;
+      return line + inEntries.map(([ik]) => buildTreeRows(ik, depth + 1, nextSeen)).join('');
+    };
+
+    listEl.innerHTML = '';
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="recipe-row">No recipes match that filter.</div>';
+      return;
+    }
+
+    for (const r of filtered) {
+      const it = ITEMS[r.output];
+      const mDef = BUILDINGS[r.machine];
+      const locked = r.tier > tLv;
+      const expanded = state.expandedRecipeItem === r.output;
+      const inKeys = Object.keys(r.inputs);
+      const ownedMachines = [];
+      for (let row = 0; row < GRID_H; row++) for (let col = 0; col < GRID_W; col++) {
+        const b = state.grid[row][col].building;
+        if (b && b.type === r.machine) ownedMachines.push(b);
+      }
+      const liveProd = state.prodLog.filter(e => e.item === r.output).length;
+      const usedIn = cat.filter(other => !!other.inputs[r.output]).map(other => ITEMS[other.output].name);
+
+      const card = document.createElement('div');
+      card.className = `recipe-card ${expanded ? 'expanded' : ''} ${locked ? 'locked-rec' : ''}`;
+
+      const ioHtml = inKeys.length
+        ? `${inKeys.map(k => `<span class="swatch" style="background:${ITEMS[k].color}"></span>${r.inputs[k]} ${ITEMS[k].name.split(' ')[0]}`).join(' + ')} <span style="color:#64748b;">→</span> <span style="color:#7dd3fc;">${mDef.short}</span> <span style="color:#64748b;">→</span> <span class="swatch" style="background:${it.color}"></span><strong>${it.name}</strong>`
+        : `<span style="color:#fde68a;">${mDef.short}</span> <span style="color:#64748b;">(${r.note}) →</span> <span class="swatch" style="background:${it.color}"></span><strong>${it.name}</strong>`;
+
+      card.innerHTML = `
+        <div class="recipe-card-head">
+          <div class="recipe-io">${ioHtml}</div>
+          <div class="recipe-meta-tags">
+            <span class="codex-mini-tag val">$${it.value}</span>
+            <span class="codex-mini-tag rate">${liveProd}/m live</span>
+            <span class="codex-mini-tag tier">T${r.tier}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:10.5px;color:#94a3b8;font-weight:700;">${r.note} · Base ${Math.round(60 / r.cycle)}/min · ${expanded ? 'Hide tree ▴' : 'Click for tree ▾'}</span>
+          <div class="recipe-actions">
+            ${ownedMachines.length > 0 ? `<button class="mini-act-btn gold" data-act="locate">Locate (${ownedMachines.length})</button>` : ''}
+            <button class="mini-act-btn ${locked ? '' : 'green'}" data-act="build" ${locked ? 'disabled' : ''}>${locked ? `Unlock T${r.tier}` : `Build ${mDef.short}`}</button>
+          </div>
+        </div>
+        ${expanded ? `<div class="recipe-tree">
+          <div style="font-size:10px;font-weight:900;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.4px;">Supply Chain Tree</div>
+          ${buildTreeRows(r.output, 0)}
+          <div class="tree-used-in">Used in: ${usedIn.length ? usedIn.map(n => `<span class="codex-mini-tag">${n}</span>`).join('') : '<span class="codex-mini-tag val">Endgame / Ship for Cash & Tickets</span>'}</div>
+        </div>` : ''}
+      `;
+      card.querySelector('.recipe-card-head').addEventListener('click', () => {
+        state.expandedRecipeItem = expanded ? null : r.output;
+        SFX.belt();
+        renderRecipesPane();
+      });
+      card.querySelector('[data-act="build"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        equipBuildingTool(r.machine);
+      });
+      const locBtn = card.querySelector('[data-act="locate"]');
+      if (locBtn) locBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const m = ownedMachines[0];
+        jumpToTile(m.col, m.row, true);
+      });
+      listEl.appendChild(card);
+    }
+  }
+
+  function renderGoalsPane() {
+    // 1. Factory Health & Bottleneck Scanner
+    const healthEl = document.getElementById('goalsHealthBox');
+    if (healthEl) {
+      const alerts = [];
+      const tLv = currentTier().level;
+      for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+        const b = state.grid[r][c].building;
+        if (!b) continue;
+        const name = BUILDINGS[b.type].name;
+        if (b.type === 'coalgen' && b.fuel === 0) {
+          alerts.push({ cls: 'block', txt: `Starved ${name} (out of Coal fuel)`, col: c, row: r, pri: 1 });
+        } else if (b.statusLed === 'block' && !BUILDINGS[b.type].isBelt) {
+          alerts.push({ cls: 'block', txt: `Output Full: ${name}`, col: c, row: r, pri: 2 });
+        } else if (b.statusMissing && !['coalgen'].includes(b.type)) {
+          alerts.push({ cls: 'warn', txt: `Waiting for ${ITEMS[b.statusMissing]?.name || b.statusMissing}: ${name}`, col: c, row: r, pri: 3 });
+        } else if (tLv >= 2 && b.type === 'belt1' && b.beltItems.length >= 2 && b.beltItems[0].t >= 0.90) {
+          alerts.push({ cls: 'warn', txt: 'Congested Mk.1 Belt — consider upgrading line', col: c, row: r, pri: 4 });
+        }
+      }
+      alerts.sort((a, b) => a.pri - b.pri);
+      healthEl.innerHTML = '';
+      if (alerts.length === 0) {
+        healthEl.innerHTML = '<div class="health-alert-row ok"><span>✓ All systems optimal — 100% healthy flow!</span></div>';
+      } else {
+        for (const al of alerts.slice(0, 5)) {
+          const row = document.createElement('div');
+          row.className = `health-alert-row ${al.cls}`;
+          row.innerHTML = `<span>${al.txt}</span><button class="mini-act-btn gold">Jump</button>`;
+          row.querySelector('button').addEventListener('click', () => jumpToTile(al.col, al.row, true));
+          healthEl.appendChild(row);
+        }
+      }
+    }
+
+    // 2. Pioneer Onboarding Steps
+    const pEl = document.getElementById('goalsPioneerList');
+    const pCntEl = document.getElementById('goalsPioneerCount');
+    if (pEl) {
+      let doneCnt = 0;
+      const firstUndone = PIONEER_STEPS.find(st => !state.pioneerDone[st.id]);
+      pEl.innerHTML = '';
+      for (const st of PIONEER_STEPS) {
+        const done = !!state.pioneerDone[st.id];
+        if (done) doneCnt++;
+        const isAct = firstUndone && firstUndone.id === st.id;
+        const rParts = [];
+        if (st.rewardCash) rParts.push(`$${st.rewardCash}`);
+        if (st.rewardShards) rParts.push(`💎${st.rewardShards}`);
+        if (st.rewardTickets) rParts.push(`🎟${st.rewardTickets}`);
+        const div = document.createElement('div');
+        div.className = `pioneer-step-row ${done ? 'done' : isAct ? 'active' : ''}`;
+        div.innerHTML = `<span>${done ? '✅' : isAct ? '👉' : '⬜'} ${st.label}</span><span class="codex-mini-tag val">${done ? 'Claimed' : rParts.join(' · ')}</span>`;
+        pEl.appendChild(div);
+      }
+      if (pCntEl) pCntEl.textContent = `${doneCnt}/${PIONEER_STEPS.length}`;
+    }
+
+    // 3. Tier Roadmap & Sectors
+    const tEl = document.getElementById('goalsTierList');
+    if (tEl) {
+      const curLv = currentTier().level;
+      tEl.innerHTML = '';
+      for (const t of TIERS) {
+        if (t.level === 5 && curLv < 5) continue;
+        const isDone = t.level < curLv;
+        const isCur = t.level === curLv;
+        const prog = state.shipped[t.item] || 0;
+        const pct = isDone || t.level === 5 ? 100 : Math.min(100, (prog / t.target) * 100);
+        const card = document.createElement('div');
+        card.className = `tier-road-card ${isDone ? 'done' : isCur ? 'current' : 'locked'}`;
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:12px;">${isDone ? '✅ ' : isCur ? '▶ ' : '🔒 '}Tier ${t.level}: ${t.label}</strong>
+            <span class="codex-mini-tag rate">${t.level === 5 ? `${prog} shipped` : `${Math.min(prog, t.target)}/${t.target}`}</span>
+          </div>
+          <div class="tier-bar"><div class="tier-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:10.5px;color:#cbd5e1;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span>${t.rewardText}</span>
+            ${t.bonusCash ? `<span style="color:#86efac;font-weight:900;">+$${t.bonusCash}${t.bonusShards ? ` · 💎${t.bonusShards}` : ''}</span>` : ''}
+          </div>
+        `;
+        tEl.appendChild(card);
+      }
+      for (const s of SECTORS) {
+        if (s.id === 0) continue;
+        const unlocked = !!state.unlockedSectors[s.id];
+        const row = document.createElement('div');
+        row.className = `pioneer-step-row ${unlocked ? 'done' : ''}`;
+        row.innerHTML = `<span>${unlocked ? '🔓' : '🧊'} <strong>${s.name}</strong> — <span style="color:#94a3b8;">${s.desc}</span></span>
+          ${unlocked
+            ? '<button class="mini-act-btn">Jump</button>'
+            : `<button class="mini-act-btn ${state.cash >= s.cost ? 'green' : ''}" ${state.cash < s.cost ? 'disabled' : ''}>Unlock $${s.cost}</button>`}`;
+        row.querySelector('button').addEventListener('click', () => {
+          if (unlocked) jumpToTile(Math.floor((s.c0 + s.c1) / 2), Math.floor((s.r0 + s.r1) / 2), false);
+          else if (unlockSector(s.id)) renderGoalsPane();
+        });
+        tEl.appendChild(row);
+      }
+    }
+  }
+
+  function renderShopPane() {
+    const hero = document.getElementById('shopHeroBox');
+    const grid = document.getElementById('shopCardsGrid');
+    if (!hero || !grid) return;
+    const targetPts = nextTicketCost();
+    const pct = Math.min(100, (state.sinkPoints / targetPts) * 100);
+    const hasSink = hasAnyBuilding(['sink']);
+    const sinkUnlocked = currentTier().level >= 2;
+    hero.innerHTML = `
+      <div class="shop-hero">
+        <div class="shop-hero-top">
+          <div>
+            <div style="font-size:10.5px;font-weight:900;color:#fcd34d;text-transform:uppercase;letter-spacing:0.5px;">FICSIT AWESOME Shop</div>
+            <div class="shop-ticket-big">🎟 ${state.tickets} Ticket${state.tickets === 1 ? '' : 's'}</div>
+          </div>
+          ${!hasSink ? `<button class="mini-act-btn ${sinkUnlocked ? 'green' : ''}" id="shopBuildSinkBtn" ${sinkUnlocked ? '' : 'disabled'}>${sinkUnlocked ? 'Build AWESOME Sink ($140)' : 'Sink Unlocks at Tier 2'}</button>` : '<span class="codex-mini-tag val">✓ AWESOME Sink Active</span>'}
+        </div>
+        <div style="font-size:11px;color:#fde68a;display:flex;justify-content:space-between;">
+          <span>Next Ticket Progress</span>
+          <span>${state.sinkPoints} / ${targetPts} pts</span>
+        </div>
+        <div class="tier-bar"><div class="tier-fill" style="width:${pct}%;background:linear-gradient(90deg,#f59e0b,#fde047);"></div></div>
+      </div>
+    `;
+    const sb = document.getElementById('shopBuildSinkBtn');
+    if (sb && sinkUnlocked) sb.addEventListener('click', () => equipBuildingTool('sink'));
+
+    grid.innerHTML = '';
+    for (const u of SHOP_UPGRADES) {
+      const lv = u.repeatable ? 0 : (state.shop[u.id] || 0);
+      const maxed = !u.repeatable && lv >= u.maxLv;
+      const canBuy = !maxed && state.tickets >= u.cost;
+      const card = document.createElement('div');
+      card.className = 'shop-card';
+      const pipsHtml = u.repeatable
+        ? '<span class="codex-mini-tag rate">Repeatable</span>'
+        : `<div class="shop-pips">${Array.from({ length: u.maxLv }, (_, i) => `<span class="shop-pip ${i < lv ? 'on' : ''}"></span>`).join('')}<span style="font-size:10px;color:#94a3b8;margin-left:4px;">Lv.${lv}/${u.maxLv}</span></div>`;
+      card.innerHTML = `
+        <div>
+          <div class="shop-card-title"><span>${u.name}</span><span class="codex-mini-tag tier">${maxed ? 'MAX' : `🎟 ${u.cost}`}</span></div>
+          <div class="shop-card-desc" style="margin-top:4px;">${u.desc}</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          ${pipsHtml}
+          <button class="shop-buy-btn" ${canBuy ? '' : 'disabled'}>${maxed ? 'Maxed' : 'Redeem'}</button>
+        </div>
+      `;
+      card.querySelector('button').addEventListener('click', () => {
+        if (maxed || state.tickets < u.cost) return;
+        state.tickets -= u.cost;
+        if (!state.statsFlags) state.statsFlags = {};
+        state.statsFlags.spentTicket = true;
+        if (u.id === 'buyShards') {
+          state.shards += 2;
+          addToast('Redeemed +2 Cryo Shards!', true);
+        } else {
+          state.shop[u.id] = (state.shop[u.id] || 0) + 1;
+          addToast(`Unlocked ${u.name} Lv.${state.shop[u.id]}!`, true);
+        }
+        SFX.tier();
+        checkPioneerSteps();
+        updateHUD();
+        renderShopPane();
+        saveGame();
+      });
+      grid.appendChild(card);
+    }
+  }
+
   function updateStatsPane() {
     const minInc = Math.round(state.incomeLog.reduce((s, e) => s + e.amount, 0));
+    let activeBlds = 0;
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) if (state.grid[r][c].building) activeBlds++;
     document.getElementById('statsSummaryGrid').innerHTML = `
       <div class="stat-card"><span class="k">Total Earned</span><span class="v">$${Math.round(state.totalEarned).toLocaleString()}</span></div>
       <div class="stat-card"><span class="k">Income/min</span><span class="v">$${minInc}</span></div>
       <div class="stat-card"><span class="k">Power Eff.</span><span class="v">${Math.round(state.powerEff * 100)}%</span></div>
-      <div class="stat-card"><span class="k">Sectors</span><span class="v">${state.unlockedSectors.filter(Boolean).length}/4</span></div>
-      <div class="stat-card"><span class="k">Rank</span><span class="v" style="font-size:13px;color:#ffd87d;">${currentRank()}</span></div>
+      <div class="stat-card"><span class="k">Active Blds</span><span class="v">${activeBlds}</span></div>
+      <div class="stat-card"><span class="k">Tickets</span><span class="v" style="color:#fde047;">🎟 ${state.tickets}</span></div>
+      <div class="stat-card"><span class="k">Battery</span><span class="v">${state.batteryCapTotal > 0 ? `${Math.round(state.batteryStoredTotal)}/${Math.round(state.batteryCapTotal)}` : '—'}</span></div>
       <div class="stat-card"><span class="k">Slugs Found</span><span class="v">${state.slugs.filter(s => s.collected).length}/${state.slugs.length}</span></div>
       <div class="stat-card"><span class="k">Render FPS</span><span class="v">${Math.round(state.fps)} · ${state.quality.toUpperCase()}</span></div>
     `;
+
+    // 1-Click Factory-Wide Belt Upgrade Quick Action
+    const qaEl = document.getElementById('statsQuickActions');
+    if (qaEl) {
+      qaEl.innerHTML = '';
+      const bestBelt = currentTier().level >= 4 ? 'belt3' : (currentTier().level >= 2 ? 'belt2' : null);
+      if (bestBelt) {
+        const up = getAllUpgradableBelts(bestBelt);
+        if (up.belts.length > 0) {
+          const box = document.createElement('div');
+          box.className = 'recipe-row';
+          box.innerHTML = `<span>⚡ <strong>${up.belts.length}</strong> lower-tier belt${up.belts.length > 1 ? 's' : ''} ready to upgrade to ${BUILDINGS[bestBelt].name}</span>
+            <button class="mini-act-btn gold" ${state.cash < up.totalCost ? 'disabled' : ''}>Upgrade All ($${up.totalCost})</button>`;
+          box.querySelector('button').addEventListener('click', () => {
+            if (upgradeBeltList(up.belts, bestBelt)) updateStatsPane();
+          });
+          qaEl.appendChild(box);
+        }
+      }
+    }
+
     const rows = [];
+    let maxRate = 1;
+    const itemStats = [];
     for (const [k, def] of Object.entries(ITEMS)) {
       if (k === 'cash') continue;
       const totShip = state.shipped[k] || 0;
       const rateShip = state.shipLog.filter(e => e.item === k).length;
       const rateProd = state.prodLog.filter(e => e.item === k).length;
       if (totShip === 0 && rateProd === 0) continue;
-      rows.push(`<div class="recipe-row"><div class="recipe-chain"><span class="swatch" style="background:${def.color}"></span>${def.name}</div><span class="recipe-val">Prod ${rateProd}/m &middot; Ship ${rateShip}/m (${totShip} total)</span></div>`);
+      maxRate = Math.max(maxRate, rateShip, rateProd);
+      itemStats.push({ k, def, totShip, rateShip, rateProd });
+    }
+    for (const s of itemStats) {
+      rows.push(`<div class="recipe-card" style="gap:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;">
+          <span class="recipe-chain"><span class="swatch" style="background:${s.def.color}"></span>${s.def.name}</span>
+          <span class="recipe-val">Prod ${s.rateProd}/m &middot; Ship ${s.rateShip}/m (${s.totShip} total)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill-prod" style="width:${(s.rateProd / maxRate) * 100}%"></div></div>
+        <div class="bar-track"><div class="bar-fill-ship" style="width:${(s.rateShip / maxRate) * 100}%"></div></div>
+      </div>`);
     }
     document.getElementById('statsItemsList').innerHTML = rows.length ? rows.join('') : '<div class="recipe-row">Ship some goods to populate live throughput!</div>';
   }
@@ -6671,6 +7900,11 @@
       }
       const def = BUILDINGS[state.tool];
       if (targetB && BUILDINGS[targetB.type].isBelt && def.beltRank > BUILDINGS[targetB.type].beltRank) {
+        if (e.shiftKey) {
+          const chain = getBeltUpgradeChain(targetB, state.tool);
+          upgradeBeltList(chain.belts, state.tool);
+          return;
+        }
         placeBuilding(state.tool, targetCol, targetRow, targetB.dir);
         state.isDraggingBeltUpgrade = true;
         return;
@@ -6909,10 +8143,15 @@
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
+    const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+    if (inInput) {
+      if (e.code === 'Escape') { e.target.blur(); document.getElementById('guideModal').classList.remove('open'); }
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); performUndo(); return; }
     if (e.ctrlKey || e.metaKey) return;
     if (document.getElementById('guideModal').classList.contains('open')) {
-      if (e.code === 'Escape' || e.code === 'KeyG') { document.getElementById('guideModal').classList.remove('open'); }
+      if (e.code === 'Escape' || e.code === 'KeyG' || e.code === 'KeyB') { document.getElementById('guideModal').classList.remove('open'); }
       return;
     }
     state.keys[e.code] = true;
@@ -6949,7 +8188,9 @@
     } else if (e.code === 'KeyX' || e.code === 'Delete') {
       if (state.selectedTile) demolishBuilding(state.selectedTile.col, state.selectedTile.row); else setTool('delete');
     } else if (e.code === 'KeyG') {
-      document.getElementById('guideModal').classList.toggle('open'); updateStatsPane();
+      openCodex(state.modalTab);
+    } else if (e.code === 'KeyB') {
+      openCodex('shop');
     } else if (e.code === 'KeyM') {
       state.minimapVisible = !state.minimapVisible;
       document.getElementById('minimapWrap').classList.toggle('hidden', !state.minimapVisible);
@@ -6975,13 +8216,18 @@
     });
   });
   document.querySelectorAll('.modal-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      state.modalTab = tab.dataset.mtab;
-      document.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t === tab));
-      document.getElementById('modalRecipesPane').style.display = state.modalTab === 'recipes' ? '' : 'none';
-      document.getElementById('modalStatsPane').style.display = state.modalTab === 'stats' ? '' : 'none';
-      if (state.modalTab === 'stats') updateStatsPane();
+    tab.addEventListener('click', () => openCodex(tab.dataset.mtab));
+  });
+  document.querySelectorAll('#recipeFilters .filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.recipeFilter = btn.dataset.rfilter;
+      document.querySelectorAll('#recipeFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+      renderRecipesPane();
     });
+  });
+  document.getElementById('recipeSearch').addEventListener('input', (e) => {
+    state.recipeSearch = e.target.value;
+    renderRecipesPane();
   });
   document.getElementById('rotateBtn').addEventListener('click', () => {
     if (state.beltBlueprint) {
@@ -6995,6 +8241,12 @@
     SFX.belt();
   });
   document.getElementById('confirmPlaceBtn').addEventListener('click', tryConfirmPendingPlace);
+  document.getElementById('upgradeAllBeltsBtn').addEventListener('click', () => {
+    if (BUILDINGS[state.tool]?.isBelt && BUILDINGS[state.tool].beltRank > 1) {
+      const up = getAllUpgradableBelts(state.tool);
+      upgradeBeltList(up.belts, state.tool);
+    }
+  });
   document.getElementById('undoBtn').addEventListener('click', performUndo);
   document.getElementById('cancelBuildBtn').addEventListener('click', () => {
     if (state.beltBlueprint) {
@@ -7010,16 +8262,52 @@
       setTool('select');
     }
   });
+  document.getElementById('contractRecipeBtn').addEventListener('click', () => {
+    if (state.contract?.item) openCodex('recipes', state.contract.item);
+  });
+  document.getElementById('contractRerollBtn').addEventListener('click', rerollContract);
   document.getElementById('contractToggle').addEventListener('click', () => {
     state.contractCollapsed = !state.contractCollapsed;
     document.getElementById('contractToggle').innerHTML = state.contractCollapsed ? '+' : '&minus;';
     updateContractUI();
   });
   document.getElementById('contractClaimBtn').addEventListener('click', claimContract);
+  document.getElementById('tierPill').addEventListener('click', () => openCodex('goals'));
+  document.getElementById('ticketPill').addEventListener('click', () => openCodex('shop'));
+  document.getElementById('shardPill').addEventListener('click', () => {
+    let target = null;
+    for (let r = 0; r < GRID_H && !target; r++) for (let c = 0; c < GRID_W; c++) {
+      const b = state.grid[r][c].building;
+      if (b && BUILDINGS[b.type].power && (BUILDINGS[b.type].output || BUILDINGS[b.type].recipes) && (b.shards || 0) < 3) {
+        target = b; break;
+      }
+    }
+    if (target && state.shards > 0) {
+      jumpToTile(target.col, target.row, true);
+      addToast('Slot a Cryo Shard in the Inspector to overclock +50%!');
+    } else {
+      SFX.belt();
+      addToast(`Cryo Shards: ${state.shards} — Collect glowing 💎 slugs or Express Orders!`);
+    }
+  });
   document.getElementById('inspClose').addEventListener('click', () => { state.selectedTile = null; updateInspector(); });
   document.getElementById('inspUpgradeBtn').addEventListener('click', () => {
     const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
-    if (b) upgradeBuilding(b);
+    if (!b) return;
+    if (BUILDINGS[b.type].isBelt) {
+      const nextBelt = getNextBeltType(b.type);
+      if (nextBelt) upgradeBeltList([b], nextBelt);
+    } else {
+      upgradeBuilding(b);
+    }
+  });
+  document.getElementById('inspUpLineBtn').addEventListener('click', () => {
+    const b = state.selectedTile && getTile(state.selectedTile.col, state.selectedTile.row)?.building;
+    if (!b || !BUILDINGS[b.type].isBelt) return;
+    const nextBelt = getNextBeltType(b.type);
+    if (!nextBelt) return;
+    const chain = getBeltUpgradeChain(b, nextBelt);
+    upgradeBeltList(chain.belts, nextBelt);
   });
   document.getElementById('inspConnectBtn').addEventListener('click', () => {
     if (state.selectedTile) startBeltBlueprintFrom(state.selectedTile.col, state.selectedTile.row);
@@ -7059,6 +8347,7 @@
       if (b.type === 'coalgen' && it === 'coal' && b.fuel < 12) { lead.carry.splice(i, 1); b.fuel++; fed++; }
       else if (b.type === 'storage' && b.storeItems.length < 48) { lead.carry.splice(i, 1); b.storeItems.push(it); fed++; }
       else if (b.type === 'hopper' && b.hopperPile.length < 20) { lead.carry.splice(i, 1); b.hopperPile.push(it); fed++; }
+      else if (b.type === 'sink' && b.sinkBuf.length < 10) { lead.carry.splice(i, 1); b.sinkBuf.push(it); fed++; }
       else if ((def.inputs || def.recipes) && machineAllowedInput(def, it, b) && (b.inputs[it] || 0) < 8) {
         lead.carry.splice(i, 1); b.inputs[it] = (b.inputs[it] || 0) + 1; fed++;
       }
@@ -7092,6 +8381,7 @@
     if (b.inputs) for (const k of Object.keys(b.inputs)) b.inputs[k] = 0;
     if (b.beltItems) b.beltItems = [];
     if (b.outPile) b.outPile = [];
+    if (b.sinkBuf) b.sinkBuf = [];
     SFX.del(); spawnBurst(b.col + 0.5, b.row + 0.5, 18, '#fca5a5', 10);
     addToast(`Flushed ${BUILDINGS[b.type].name}`);
     updateHUD(); saveGame();
@@ -7119,7 +8409,8 @@
       SFX.err(); addToast(`Starved Coal Generator (${starved.length} need coal)`);
     } else {
       SFX.belt();
-      addToast(`Power Grid Healthy: ${state.powerUsed}/${state.powerCap} MW (${Math.round(state.powerEff * 100)}%)`);
+      const batInfo = state.batteryCapTotal > 0 ? ` · Battery ${Math.round(state.batteryStoredTotal)}/${Math.round(state.batteryCapTotal)} MWh` : '';
+      addToast(`Power Grid Healthy: ${state.powerUsed}/${state.powerCap} MW (${Math.round(state.powerEff * 100)}%)${batInfo}`);
     }
   });
   document.getElementById('hireBtn').addEventListener('click', () => {
@@ -7135,7 +8426,7 @@
     state.minimapVisible = !state.minimapVisible;
     document.getElementById('minimapWrap').classList.toggle('hidden', !state.minimapVisible);
   });
-  document.getElementById('guideBtn').addEventListener('click', () => { document.getElementById('guideModal').classList.add('open'); if (state.modalTab === 'stats') updateStatsPane(); });
+  document.getElementById('guideBtn').addEventListener('click', () => openCodex(state.modalTab));
   document.getElementById('guideClose').addEventListener('click', () => document.getElementById('guideModal').classList.remove('open'));
   document.getElementById('guideModal').addEventListener('click', (e) => { if (e.target.id === 'guideModal') document.getElementById('guideModal').classList.remove('open'); });
   document.getElementById('resetSaveBtn').addEventListener('click', () => {

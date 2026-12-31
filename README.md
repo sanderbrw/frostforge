@@ -16,16 +16,23 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
   - **Timber Logger** → **Charcoal Kiln** → Coal Briquettes (also fuels **Coal Generators**)
   - **Ore Drill** (`2×` on Pure veins) → **Blast Smelter** (Steel Ingots / Copper Ingots) → **Wire Refiner** (Copper Coils / Cryo Lenses) → **Frost Assembler** (Frost Turbines) → **Cryo Forge** (Cryo Cores)
   - **Multi-Recipe Pinning**: Pin multi-recipe machines (e.g., Blast Smelter, Wire Refiner) directly inside the Inspector (`Auto` or specific recipe), persisted across saves.
-  - **Blueprint 2-Building Auto-Connect & Automatic Belt Direction** (`Mk.1`, `Mk.2`, `Mk.3` — drag over lower belts to upgrade in place): click or drag between any two buildings/tiles (or use **`Connect` / `C`** in the Inspector) to preview and lay a complete curved 3D conveyor path in one atomic undoable batch. Flow direction is **detected automatically** (producer → consumer, even if clicked in reverse), and pressing **`R`** toggles **`Flip Curve`**. Also supports **Splitters**, **Mergers**, **48-item FIFO Storage Buffers**, and dual-dock **Loading Hoppers** feeding Expedition Rovers.
-  - **Power Grid** (`50 MW` starter hub, **Coal Generators**, **Geothermal Plants**) with proportional brownout — click the **Power Pill** anytime to check grid health or jump straight to a starved Coal Generator.
+  - **Blueprint 2-Building Auto-Connect & Automatic Belt Direction** (`Mk.1`, `Mk.2`, `Mk.3`): click or drag between any two buildings/tiles (or use **`Connect` / `C`** in the Inspector) to preview and lay a complete curved 3D conveyor path in one atomic undoable batch. Flow direction is **detected automatically** (producer → consumer, even if clicked in reverse), and pressing **`R`** toggles **`Flip Curve`**.
+  - **1-Click Belt Upgrades (Atomic Undo)**: upgrade a single belt, click **`Line (N)`** in the Inspector (or **`Shift+Click`** while holding `Mk.2`/`Mk.3`), or hit **`Upgrade All`** in the build bar / Analytics tab to upgrade every lower-tier belt in the factory while keeping items moving.
+  - **5 New Satisfactory Buildings**: **Smart Splitter** (filter Front output to 1 item via Inspector chips), **AWESOME Sink** (shreds surplus into **FICSIT Tickets** + 70% instant cash), **Boost Pylon** (`+25%/+40%/+60%` speed aura in a 5×5 zone), **Power Battery** (stores surplus MW & auto-discharges up to `+60/95/140 MW`), and **Solar Array** (clean fuel-free `+45/75/115 MW`).
+  - **Power Grid** (`50 MW` starter hub, **Coal Generators**, **Geothermal Plants**, **Solar Arrays**, **Power Batteries**) with proportional brownout — click the **Power Pill** anytime to check grid health or jump straight to a starved Coal Generator.
   - **Cryo Slugs & Supply Drop Crates** granting **Cryo Shards** for 3-level machine overclocking (`150% / 200% / 250%`).
+- **Interactive 4-Tab FICSIT Codex & Hooked Goals UI**
+  - **Recipes Book (`G`)**: searchable, filterable (`All`/`Unlocked`/`Raw`/`Refined`/`Endgame`) cards with expandable **recursive supply-chain trees**, downstream "Used In" tags, live rate/min, **`Build`** tool launcher, and **`Locate`** camera jump.
+  - **Goals & Bottleneck Scanner** (click the **Tier Pill**): live **Factory Health Scanner** flagging starved generators, blocked outputs, missing inputs, and congested Mk.1 belts with 1-click **`Jump`**, plus 8 bite-sized **Pioneer Onboarding Steps**, Tier 1–5 roadmap, and quick Sector unlocks.
+  - **AWESOME Shop (`B` / click Tickets pill)**: spend **FICSIT Tickets** earned from AWESOME Sinks & Express Orders on permanent upgrades (`Belt Grease`, `Precision Drive`, `Turbo Haulers`, `HUB Capacitor`, `Flow Stabilizer`, and repeatable `Shard Packs`).
+  - **Live Analytics**: summary cards (Active Buildings, Tickets, Battery charge, FPS), 1-click **`Upgrade All Belts`**, and horizontal Produced vs. Shipped throughput bars.
 - **Effortless FICSIT-Inspired UI/UX (Desktop + Mobile)**
-  - **Obsidian Glass Blueprint Preview Bar** appears above the dock on hover/selection showing name, description, rate/min, MW badge, and deposit terrain tag.
-  - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Waiting`, `Output Full`, `Brownout`), recipe-pin chips, **`Connect` (`C`)**, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
-  - Glowing 3D **valid-tile deposit beacon rings & bobbing cones**, **smart auto-orientation**, **floating ghost status pills**, and **drag-to-aim + touch offset + `Place ✓`** on mobile.
-  - **Free `Move` Tool with Attached-Belt Auto-Rerouting & Elastic Belt Reshaping** (relocate/rotate buildings with live rerouted ghost belts, or grab any middle belt segment to bend the chain while staying connected on both ends; charges/refunds only length changes) and **Atomic Multi-Step Undo** (undoes builds, blueprint belt batches, moves, belt reshapes, and demolishes cleanly).
+  - **Obsidian Glass Blueprint Preview Bar** showing name, description, rate/min, MW badge, and deposit terrain tag.
+  - **Upgraded Building Inspector** with live status badges (`Running · X/min`, `Congested`, `Waiting`, `Output Full`, `Discharging`, `Boosting`), recipe-pin & Smart Splitter filter chips, **`Line (N)`** belt upgrades, **`Connect` (`C`)**, belt inspection & `Take`, **`Copy` (`Q`)**, and **`Flush`**.
+  - Glowing 3D **valid-tile deposit beacon rings & bobbing cones**, **Boost Pylon 5×5 aura preview**, **smart auto-orientation**, **floating ghost status pills**, and **drag-to-aim + touch offset + `Place ✓`** on mobile.
+  - **Free `Move` Tool with Attached-Belt Auto-Rerouting & Elastic Belt Reshaping** and **Atomic Multi-Step Undo** (undoes builds, blueprint belt batches, belt upgrade batches, moves, belt reshapes, and demolishes cleanly).
 - **Engagement & Auto-Save**
-  - Express Rush Orders with Streak (`🔥`) and 20s **Hyper-Overdrive (`2×`)** surge, Flow Momentum multiplier (`1.0×–1.5×`), Mastery Ranks, Live Analytics Codex (with FPS), and `localStorage` auto-save (`frostforge_v2_save` compatible).
+  - **Express Rush Orders** with Streak (`🔥`), **`?`** direct recipe jump, **`↻`** reroll (`$15`), weighted **variable bonus drops** (`+1 Shard`, `+1 Ticket`, `+45% Jackpot`, `15s Surge`), Flow Momentum multiplier, Mastery Ranks, and `localStorage` auto-save (`frostforge_v2_save` compatible).
 
 ## Controls
 
@@ -37,15 +44,16 @@ Open `index.html` in any modern desktop or mobile browser (or deploy on Cloudfla
 | `E` / `Shift+E` (or `,` / `.`) | Spin camera smoothly yaw CW / CCW |
 | `[` / `]` | Tilt camera pitch lower / higher |
 | `Click A → B` / `Drag A → B` (belt tool) | Blueprint auto-connect 2 buildings (auto-detects flow direction) |
+| `Shift+Click` (Mk.2 / Mk.3 belt) | Upgrade entire connected belt line in 1 click |
 | `C` / `Connect` button (Inspector) | Start a blueprint belt connection from the selected building |
-| `Drag Belt` (over lower tier) | Upgrade existing belts to Mk.2 / Mk.3 in place |
 | `R` | Rotate machine or **`Flip Curve`** during blueprint belt preview |
 | `F` / `Move` button | Relocate/rotate building (auto-reroutes belts) or bend any belt segment |
-| `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, belt blueprint batch, move, reshape, or demolish |
+| `Ctrl/Cmd+Z` / `Z` / `Undo` button | Undo last build, belt batch, belt upgrade batch, move, or demolish |
 | `Q` / `Copy` button | Eyedropper copy tool under cursor or Inspector |
+| `G` / click Tier Pill | Open FICSIT Codex (Recipes, Goals, AWESOME Shop, Analytics) |
+| `B` / click Tickets Pill | Open AWESOME Shop |
 | `WASD` / Arrow keys | Move the lead arctic worker (camera-relative) |
 | `M` | Toggle interactive sector minimap |
-| `G` | Open Recipes Codex & Live Analytics |
 | `Home` | Fly camera back to hero angle |
 | `Esc` / `V` | Select / Pan mode |
 | `X` / `Delete` | Demolish (80% refund + shards, undoable) |
